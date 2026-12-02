@@ -111,9 +111,11 @@ try {
     $pdo->exec('CREATE TABLE `settings` (`key` VARCHAR(191) NOT NULL,`value` TEXT DEFAULT NULL,PRIMARY KEY (`key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     $pdo->exec("INSERT INTO `settings` (`key`,`value`) VALUES ('dxf_rate_max_requests','10')");
     if (!defined('DXF_PERMISSION_TEMPLATES')) define('DXF_PERMISSION_TEMPLATES', 'plugin.docx-form.templates.manage');
+    define('DXF_PERMISSION_REVIEW', 'plugin.docx-form.submissions.review');
+    putenv('SESSION_SECRET=' . str_repeat('test-secret-', 4));
     if (!function_exists('authorization_lock_actor_permissions')) { function authorization_lock_actor_permissions(PDO $pdo, int $actorId): bool { return $actorId === 1 && $pdo->inTransaction(); } }
-    if (!function_exists('user_can')) { function user_can(PDO $pdo, int $actorId, string $permission): bool { return $actorId === 1 && $permission === DXF_PERMISSION_TEMPLATES; } }
-    if (!function_exists('audit_log_record')) { function audit_log_record(PDO $pdo, array $record): void { $GLOBALS['dxf_contract_audits'][] = $record; } }
+    if (!function_exists('user_can')) { function user_can(PDO $pdo, int $actorId, string $permission): bool { return $actorId === 1 && !($GLOBALS['dxf_test_permission_revoked'] ?? false) && in_array($permission, [DXF_PERMISSION_TEMPLATES, DXF_PERMISSION_REVIEW], true); } }
+    if (!function_exists('audit_log_record')) { function audit_log_record(PDO $pdo, array $record): void { if ($GLOBALS['dxf_test_audit_failure'] ?? false) throw new RuntimeException('Test audit unavailable.'); $GLOBALS['dxf_contract_audits'][] = $record; } }
     require_once $root . '/includes/repository.php';
     require_once $root . '/includes/storage.php';
     require_once $root . '/includes/docx.php';
@@ -169,7 +171,56 @@ try {
     $pdo->exec("UPDATE dxf_templates SET title='Operator edit' WHERE slug='example-form'");
     try { dxf_import_templates($pdo, $importPackage); throw new RuntimeException('Managed import accepted operator drift.'); }
     catch (DomainException) {}
-    unlink($sourceDocx); unlink($sourcePdf); rmdir($sourceDirectory);
+    define('DASHBOARD_CONTEXT', true);
+    require $root . '/admin/common.php';
+    $template = $pdo->query('SELECT id,current_version_id FROM dxf_templates LIMIT 1')->fetch();
+    $resultPath = $sourceDirectory . '/completed.docx';
+    dxf_generate_docx($sourceDocx, $importDescriptor, ['person.name'=>'Example Student'], $resultPath);
+    $output = dxf_store_file($resultPath, 'docx');
+    $outputValues = dxf_values_json($importDescriptor, ['person.name'=>'Example Student']);
+    $outputIdentity = dxf_identity_json(['name'=>'Example Student','email_verified'=>false]);
+    $pdo->prepare("INSERT INTO dxf_submissions (public_id,template_id,template_version_id,identity_mode,identity_json,identity_sha256,values_json,values_sha256,idempotency_hash,receipt_token_hash,receipt_expires_at_utc,receipt_revoked_at_utc,status,output_docx_storage_name,output_docx_sha256,created_at_utc,updated_at_utc) VALUES (?,?,?,'self_declared',?,?,?,?,?,?,?,?,'ready',?,?,?,?)")->execute([
+        $publicId,$template['id'],$template['current_version_id'],$outputIdentity,hash('sha256',$outputIdentity),$outputValues,hash('sha256',$outputValues),str_repeat('c',64),str_repeat('d',64),'2000-01-01 00:00:00',$now,$output['name'],$output['sha256'],$now,$now,
+    ]);
+    $submissionId = (int)$pdo->lastInsertId();
+    $download = dxf_admin_submission_output($pdo, 1, $submissionId, 'docx');
+    if ($download['sha256'] !== hash_file('sha256', $resultPath) || !str_contains($download['filename'], $publicId)) throw new RuntimeException('Operator download did not retain the original artifact and submission identity.');
+    $eventCount = (int)$pdo->query('SELECT COUNT(*) FROM dxf_submission_events')->fetchColumn();
+    $auditCount = count($GLOBALS['dxf_contract_audits']);
+    if ($eventCount !== 1 || end($GLOBALS['dxf_contract_audits'])['event_key'] !== 'submission.docx_download_started') throw new RuntimeException('Operator download was not audited.');
+    dxf_admin_submission_output($pdo, 1, $submissionId, 'docx', true);
+    if ((int)$pdo->query('SELECT COUNT(*) FROM dxf_submission_events')->fetchColumn() !== $eventCount || count($GLOBALS['dxf_contract_audits']) !== $auditCount) throw new RuntimeException('HEAD changed the audit trail.');
+    $expectDenied = static function (callable $operation) use ($pdo, $eventCount): void {
+        $denied = false;
+        try { $operation(); } catch (DomainException|RuntimeException) { $denied = true; }
+        if (!$denied || $pdo->inTransaction() || (int)$pdo->query('SELECT COUNT(*) FROM dxf_submission_events')->fetchColumn() !== $eventCount) throw new RuntimeException('Rejected operator download leaked access or failed to roll back.');
+    };
+    $expectDenied(static fn()=>dxf_admin_submission_output($pdo, 2, $submissionId, 'docx'));
+    $GLOBALS['dxf_test_permission_revoked'] = true;
+    $expectDenied(static fn()=>dxf_admin_submission_output($pdo, 1, $submissionId, 'docx'));
+    $GLOBALS['dxf_test_permission_revoked'] = false;
+    $expectDenied(static fn()=>dxf_admin_submission_output($pdo, 1, $submissionId, '../docx'));
+    $expectDenied(static fn()=>dxf_admin_submission_output($pdo, 1, $submissionId + 100, 'docx'));
+    $expectDenied(static fn()=>dxf_admin_submission_output($pdo, 1, $submissionId, 'pdf'));
+    foreach (['pending','rejected'] as $status) {
+        $pdo->prepare('UPDATE dxf_submissions SET status=? WHERE id=?')->execute([$status,$submissionId]);
+        $expectDenied(static fn()=>dxf_admin_submission_output($pdo, 1, $submissionId, 'docx'));
+    }
+    $pdo->prepare("UPDATE dxf_submissions SET status='approved' WHERE id=?")->execute([$submissionId]);
+    dxf_admin_submission_output($pdo, 1, $submissionId, 'docx', true);
+    $GLOBALS['dxf_test_audit_failure'] = true;
+    $expectDenied(static fn()=>dxf_admin_submission_output($pdo, 1, $submissionId, 'docx'));
+    $GLOBALS['dxf_test_audit_failure'] = false;
+    $pdo->prepare('UPDATE dxf_submissions SET values_sha256=? WHERE id=?')->execute([str_repeat('0',64),$submissionId]);
+    $expectDenied(static fn()=>dxf_admin_submission_output($pdo, 1, $submissionId, 'docx'));
+    $pdo->prepare('UPDATE dxf_submissions SET values_sha256=? WHERE id=?')->execute([hash('sha256',$outputValues),$submissionId]);
+    $storedPath = dxf_storage_path($output['name']);
+    file_put_contents($storedPath, 'corrupted fixture');
+    $expectDenied(static fn()=>dxf_admin_submission_output($pdo, 1, $submissionId, 'docx'));
+    unlink($storedPath);
+    $expectDenied(static fn()=>dxf_admin_submission_output($pdo, 1, $submissionId, 'docx'));
+    echo "ok - operator downloads enforce permissions, status, integrity, retention, audit rollback and HEAD while allowing expired/revoked public receipts\n";
+    unlink($resultPath); unlink($sourceDocx); unlink($sourcePdf); rmdir($sourceDirectory);
     dxf_uninstall('docx-form');
     dxf_uninstall('docx-form');
     $tableCount = $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME LIKE 'dxf\\_%'")->fetchColumn();

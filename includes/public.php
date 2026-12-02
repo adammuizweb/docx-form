@@ -565,7 +565,7 @@ function dxf_public_print(PDO $pdo, string $publicId): never
     $locale = function_exists('get_locale') ? str_replace('_', '-', (string)get_locale()) : 'en';
     if (preg_match('/\A[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?\z/D', $locale) !== 1) $locale = 'en';
     echo '<!doctype html><html lang="' . dxf_h($locale) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' . dxf_h($submission['title']) . '</title><style>body{font:16px/1.5 system-ui,sans-serif;color:#111;margin:2rem auto;max-width:850px;padding:0 1rem}header{border-bottom:2px solid #111;margin-bottom:2rem}dl{display:grid;grid-template-columns:repeat(' . (int)$descriptor['print']['columns'] . ',minmax(0,1fr));gap:1rem}dl div{break-inside:avoid;border-bottom:1px solid #bbb;padding:.5rem 0}dt{font-weight:700}dd{margin:.25rem 0;white-space:pre-wrap}@media print{button{display:none}body{margin:0;max-width:none}}</style><script src="/static/plugins/docx-form/print.js?v=' . rawurlencode(DXF_VERSION) . '" defer></script></head><body><button type="button" data-dxf-print>' . dxf_h(dxf_t('Print')) . '</button><header><h1>' . dxf_h($descriptor['print']['title'] ?: $submission['title']) . '</h1>' . ($descriptor['print']['show_description'] ? '<p>' . dxf_h($submission['description']) . '</p>' : '') . '</header><dl>';
-    foreach ($descriptor['fields'] as $field) echo '<div><dt>' . dxf_h($field['label']) . '</dt><dd>' . dxf_h($submission['values'][$field['key']] ?? '') . '</dd></div>';
+    foreach ($descriptor['fields'] as $field) echo '<div><dt>' . dxf_h($field['label']) . '</dt><dd>' . dxf_h(dxf_display_field_value($field, (string)($submission['values'][$field['key']] ?? ''))) . '</dd></div>';
     echo '</dl></body></html>';
     exit;
 }

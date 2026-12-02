@@ -132,6 +132,15 @@ function dxf_values_json(array $descriptor, array $values): string
     return json_encode($ordered, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
 
+/** Format calendar dates only at the output boundary; stored values remain ISO. */
+function dxf_display_field_value(array $field, string $value): string
+{
+    if (($field['type'] ?? '') !== 'date' || $value === '') return $value;
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone('UTC'));
+    if (!$date || $date->format('Y-m-d') !== $value) throw new DomainException('Invalid document date.');
+    return $date->format('d-m-Y');
+}
+
 function dxf_identity_json(array $identity): string
 {
     $allowed = ['name', 'email', 'reference', 'email_verified'];

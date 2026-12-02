@@ -232,7 +232,7 @@ function dxf_generate_docx(string $source, array $descriptor, array $fieldValues
     $descriptor = dxf_descriptor_validate($descriptor);
     dxf_validate_docx($source, $descriptor);
     $tokens = [];
-    foreach ($descriptor['fields'] as $field) $tokens[$field['token']] = (string)($fieldValues[$field['key']] ?? '');
+    foreach ($descriptor['fields'] as $field) $tokens[$field['token']] = dxf_display_field_value($field, (string)($fieldValues[$field['key']] ?? ''));
     if (file_exists($destination) || is_link($destination)) throw new RuntimeException('DOCX output destination already exists.');
     $input = fopen($source, 'rb'); $output = fopen($destination, 'xb');
     if ($input === false || $output === false) throw new RuntimeException('DOCX output stage could not be created.');

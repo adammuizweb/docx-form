@@ -1,6 +1,6 @@
 {
   "name": "docx-form",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "title": "DOCX Form",
   "description": "Publish structured document forms and safely generate reviewed or immediate DOCX output.",
   "icon": "icon.svg",
@@ -15,7 +15,7 @@
     "slug": "docx-form"
   },
   "requires": {
-    "jyavani": ">=2.3.187",
+    "jyavani": ">=2.3.191",
     "php": ">=8.1",
     "extensions": ["pdo", "pdo_mysql", "json", "mbstring", "zip", "dom", "libxml", "fileinfo"],
     "plugins": {}
@@ -33,6 +33,7 @@
       {"route":"admin/tools/docx-form/templates/edit","file":"admin/templates/edit.php","title":"Edit Document Form","hidden":true,"roles":["admin"],"permission":"plugin.docx-form.templates.manage"},
       {"route":"admin/tools/docx-form/templates/save","file":"admin/templates/save.php","title":"Save Document Form","hidden":true,"roles":["admin"],"permission":"plugin.docx-form.templates.manage"},
       {"route":"admin/tools/docx-form/submissions/view","file":"admin/submissions/view.php","title":"Document Form Submission","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
+      {"route":"admin/tools/docx-form/submissions/download","file":"admin/submissions/download.php","title":"Download submitted document","response":"download","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
       {"route":"admin/tools/docx-form/submissions/review","file":"admin/submissions/review.php","title":"Review Document Form Submission","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
       {"route":"admin/tools/docx-form/audit","file":"admin/audit/index.php","title":"DOCX Form Audit","hidden":true,"roles":["admin"],"permission":"plugin.docx-form.audit.view"},
       {"route":"admin/tools/docx-form/settings","file":"admin/settings/index.php","title":"DOCX Form Settings","hidden":true,"roles":["admin"],"permission":"plugin.docx-form.settings.manage"},

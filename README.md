@@ -2,7 +2,14 @@
 
 DOCX Form is a generic Jyavani CMS plugin for collecting structured values and
 producing reviewed or immediate documents from validated DOCX templates.
-Version `0.4.3` requires Jyavani `2.3.187+`, PHP `8.1+`, MariaDB
+Operators with the submission-review permission can open a submission in
+Tools → DOCX Form and download its retained DOCX or PDF. The workspace shows
+submitter names/references and paginates all submissions. Operator downloads
+are authorized independently of the public receipt expiry or revocation and
+are recorded in both the submission events and the Core audit trail.
+They retrieve the original generated file; missing or expired files are never
+silently regenerated. Existing retention settings still apply.
+Version `0.5.0` requires Jyavani `2.3.191+`, PHP `8.1+`, MariaDB
 `10.6+` or MySQL `8.0.16+`, and the PHP extensions declared in `plugin.json`.
 
 ## Workflow
@@ -55,6 +62,11 @@ Supported field types are `text`, `email`, `tel`, `number`, `date`,
 `textarea`, `select`, `radio`, and `checkbox`. Identity bindings are `name`,
 `email`, and `reference`; each may occur once. Email OTP templates require an
 `email` field bound to `email`. Values are always plain text.
+
+Date fields retain canonical `YYYY-MM-DD` values for input, storage, and
+integrity hashes. Newly generated DOCX documents, previews, printed summaries,
+and operator value displays format these calendar dates as `DD-MM-YYYY`,
+without timezone conversion. Previously generated files remain unchanged.
 
 DOCX placeholders may cross Word runs. Generation modifies only Word text
 nodes and lets DOM serialization escape values, so submitted text is never
@@ -153,7 +165,7 @@ validation cannot stand in for the runtime trusted sanitizer callback.
 ```sh
 for file in $(git ls-files '*.php'); do php -l "$file"; done
 for test in tests/*.php; do php "$test"; done
-php tools/build-package.php /tmp/opencode/docx-form-0.4.3.zip
+php tools/build-package.php /tmp/opencode/docx-form-0.5.0.zip
 ```
 
 No Composer or runtime framework is required.

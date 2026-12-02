@@ -29,6 +29,7 @@
         if ((control.type === 'radio' || control.type === 'checkbox') && !control.checked) return;
         if (control.type === 'checkbox') value = control.checked ? 'Yes' : 'No';
         else if (control.tagName === 'SELECT' && control.selectedIndex >= 0) value = control.value === '' ? '' : control.options[control.selectedIndex].text;
+        else if (control.type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(control.value)) value = control.value.split('-').reverse().join('-');
         else value = control.value;
       });
       var output = document.querySelector('[data-preview-output="' + index + '"]');

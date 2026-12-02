@@ -11,6 +11,24 @@ $source=$directory.'/source.docx';$make($source,$word);$descriptor=dxf_descripto
 $metadata=dxf_validate_docx($source,$descriptor);$check($metadata['entries']===3,'valid minimal DOCX and split placeholder pass');
 $output=$directory.'/output.docx';dxf_generate_docx($source,$descriptor,['person.full_name'=>'A < B & "quoted"'],$output);$zip=new ZipArchive();$zip->open($output);$xml=(string)$zip->getFromName('word/document.xml');$zip->close();$dom=dxf_xml_document($xml,'word/document.xml');$check(str_contains($dom->textContent,'A < B & "quoted"')&&!str_contains($xml,'< B'),'user values are serialized as XML text, not markup');
 $traversal=$directory.'/traversal.docx';$make($traversal,$word,['../escape.xml'=>'<x/>']);$check($throws(static fn()=>dxf_validate_docx($traversal,$descriptor)),'ZIP traversal is rejected');
+$dateDescriptor = dxf_descriptor_validate(['schema'=>'docx-form/v1','document_filename'=>'dated.docx','fields'=>[
+    ['key'=>'signed_on','label'=>'Date','type'=>'date','required'=>true],
+    ['key'=>'optional_date','label'=>'Optional date','type'=>'date'],
+    ['key'=>'reference','label'=>'Reference','type'=>'text'],
+]]);
+$dateSource = $directory . '/dated-source.docx';
+$make($dateSource, str_replace('{{person.</w:t></w:r><w:r><w:t>full_name}}', '{{signed_</w:t></w:r><w:r><w:t>on}} {{optional_date}} {{reference}}', $word));
+foreach (['2026-01-31'=>'31-01-2026', '2024-02-29'=>'29-02-2024'] as $iso => $display) {
+    $values = dxf_validate_values($dateDescriptor, ['signed_on'=>$iso,'optional_date'=>'','reference'=>$iso], 'self_declared')['values'];
+    $before = dxf_values_json($dateDescriptor, $values);
+    $dateOutput = $directory . '/date-' . $iso . '.docx';
+    dxf_generate_docx($dateSource, $dateDescriptor, $values, $dateOutput);
+    $zip = new ZipArchive(); $zip->open($dateOutput);
+    $dateXml = (string)$zip->getFromName('word/document.xml'); $zip->close();
+    $check(dxf_xml_document($dateXml, 'word/document.xml')->textContent === $display . '  ' . $iso, 'DOCX formats only date fields, preserves empty dates and date-like text: ' . $iso);
+    $check(dxf_values_json($dateDescriptor, $values) === $before && $values['signed_on'] === $iso, 'generation preserves canonical input and integrity hash: ' . $iso);
+}
+$check($throws(static fn()=>dxf_display_field_value(['type'=>'date'], '2026-02-29')), 'invalid calendar date is not silently rolled forward');
 $collision=$directory.'/collision.docx';$make($collision,$word,['WORD/document.xml'=>$word]);$check($throws(static fn()=>dxf_validate_docx($collision,$descriptor)),'case-colliding ZIP entries are rejected');
 $external=$directory.'/external.docx';$make($external,$word,['word/_rels/document.xml.rels'=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="x" TargetMode="External" Target="https://example.test/x"/></Relationships>']);$check($throws(static fn()=>dxf_validate_docx($external,$descriptor)),'external relationships are rejected');
 $attachedRelationship=$directory.'/attached-relationship.docx';$make($attachedRelationship,$word,['word/_rels/settings.xml.rels'=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="x" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="template.dotx"/></Relationships>']);$check($throws(static fn()=>dxf_validate_docx($attachedRelationship,$descriptor)),'attached-template relationship types are rejected');

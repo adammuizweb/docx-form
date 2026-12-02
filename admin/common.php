@@ -66,6 +66,41 @@ function dxf_admin_datetime(?string $value): string
     return substr($value, 0, 16) . ' UTC';
 }
 
+/** An operator retrieves the retained artifact, independently of public receipts. */
+function dxf_admin_submission_output(PDO $pdo, int $actorId, int $id, string $kind, bool $head = false): array
+{
+    if ($id < 1 || !in_array($kind, ['docx', 'pdf'], true)) throw new DomainException('Output not found.');
+    $pdo->beginTransaction();
+    try {
+        dxf_admin_reauthorize($pdo, $actorId, DXF_PERMISSION_REVIEW);
+        $query = $pdo->prepare('SELECT s.*,v.descriptor_json,v.descriptor_sha256,v.allow_docx_download,v.allow_pdf FROM dxf_submissions s JOIN dxf_template_versions v ON v.id=s.template_version_id AND v.template_id=s.template_id WHERE s.id=? LIMIT 1 FOR UPDATE');
+        $query->execute([$id]);
+        $submission = $query->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($submission) || !in_array($submission['status'], ['approved', 'ready'], true)
+            || !(int)$submission[$kind === 'docx' ? 'allow_docx_download' : 'allow_pdf']
+            || !$submission['output_' . $kind . '_storage_name']) throw new DomainException('Output not found.');
+        $descriptor = dxf_descriptor_decode((string)$submission['descriptor_json']);
+        $values = (array)json_decode((string)$submission['values_json'], true, 32, JSON_THROW_ON_ERROR);
+        $identity = (array)json_decode((string)$submission['identity_json'], true, 16, JSON_THROW_ON_ERROR);
+        if (!hash_equals((string)$submission['descriptor_sha256'], hash('sha256', dxf_descriptor_json($descriptor)))
+            || !hash_equals((string)$submission['values_sha256'], hash('sha256', dxf_values_json($descriptor, $values)))
+            || !hash_equals((string)$submission['identity_sha256'], hash('sha256', dxf_identity_json($identity)))) throw new RuntimeException('Submission integrity check failed.');
+        $output = ['name' => (string)$submission['output_' . $kind . '_storage_name'], 'sha256' => (string)$submission['output_' . $kind . '_sha256']];
+        dxf_assert_file_integrity($output['name'], $output['sha256']);
+        $output['filename'] = dxf_safe_download_name(pathinfo($descriptor['document_filename'], PATHINFO_FILENAME) . '-' . $submission['public_id'], $kind);
+        $output['content_type'] = $kind === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf';
+        if (!$head) {
+            dxf_event($pdo, $kind . '_download_started', (int)$submission['template_id'], (int)$submission['template_version_id'], $id, null, ['access' => 'operator'], $actorId);
+            dxf_core_audit($pdo, $actorId, 'submission.' . $kind . '_download_started', 'docx-form-submission', $id, (string)$submission['public_id'], [], ['access' => 'operator', 'sha256' => $output['sha256']]);
+        }
+        $pdo->commit();
+        return $output;
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
+}
+
 function dxf_admin_uploaded_path(string $key, bool $required): ?string
 {
     $file = $_FILES[$key] ?? null;

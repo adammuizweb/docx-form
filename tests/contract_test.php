@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 $root=dirname(__DIR__);$failures=0;$check=static function(bool $ok,string $message)use(&$failures):void{echo($ok?'ok':'not ok').' - '.$message.PHP_EOL;if(!$ok)$failures++;};
-$manifest=json_decode((string)file_get_contents($root.'/plugin.json'),true,32,JSON_THROW_ON_ERROR);$check(($manifest['name']??'')==='docx-form'&&($manifest['title']??'')==='DOCX Form'&&($manifest['version']??'')==='0.4.3','manifest identity is exact');
+$manifest=json_decode((string)file_get_contents($root.'/plugin.json'),true,32,JSON_THROW_ON_ERROR);$check(($manifest['name']??'')==='docx-form'&&($manifest['title']??'')==='DOCX Form'&&($manifest['version']??'')==='0.5.0','manifest identity is exact');
+$check(($manifest['requires']['jyavani']??'')==='>=2.3.191','minimum Core supports layout-free dashboard downloads');
 $permissions=array_column($manifest['permissions']??[],'key');$check($permissions===['plugin.docx-form.workspace.read','plugin.docx-form.templates.manage','plugin.docx-form.submissions.review','plugin.docx-form.audit.view','plugin.docx-form.settings.manage'],'manifest permissions are exact and minimal');
 $delegable=array_column($manifest['permissions']??[],'delegable','key');$check($delegable===array_fill_keys($permissions,true),'all DOCX Form permissions support least-privilege custom roles');
 $routes=array_column($manifest['admin']['pages']??[],'route');$check(count($routes)===count(array_unique($routes))&&in_array('admin/tools/docx-form/submissions/review',$routes,true),'admin routes are explicit and unique');

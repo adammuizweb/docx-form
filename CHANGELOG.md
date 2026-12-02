@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 - 2026-12-02
+
+- Format calendar dates as DD-MM-YYYY in newly generated documents, previews,
+  printed summaries, and submission details while preserving stored ISO values.
+- Add permission-checked operator downloads of retained submission DOCX/PDF
+  files with integrity verification and plugin/Core audit records.
+- Show submitter names and references and paginate the submission list.
+- Require Jyavani CMS 2.3.191+ for layout-free dashboard downloads.
+
 ## 0.4.3 - 2026-10-28
 
 - Rebalanced long public forms into a clean responsive two-column workspace and
