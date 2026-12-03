@@ -123,7 +123,7 @@ function dxf_request_hashes(): array
 function dxf_event(PDO $pdo, string $event, int $templateId, int $versionId, ?int $submissionId = null, ?string $challengePublicId = null, array $metadata = [], ?int $actorId = null, ?string $dedupeScope = null): void
 {
     if (!$pdo->inTransaction()) throw new LogicException('DOCX Form event writes require a transaction.');
-    $allowed = ['otp_requested','otp_delivery_failed','otp_verified','submission_created','submission_reviewed','submission_approved','submission_rejected','submission_ready','receipt_revoked','docx_generated','docx_download_started','source_view_started','source_download_started','print_view_started','pdf_generated','pdf_download_started'];
+    $allowed = ['otp_requested','otp_delivery_failed','otp_verified','submission_created','submission_values_edited','submission_reviewed','submission_approved','submission_rejected','submission_ready','receipt_revoked','docx_generated','docx_download_started','source_view_started','source_download_started','print_view_started','pdf_generated','pdf_download_started'];
     if (!in_array($event, $allowed, true)) throw new InvalidArgumentException('Unknown DOCX Form event.');
     if (strlen(dxf_json($metadata)) > 4096) throw new InvalidArgumentException('Event metadata is too large.');
     [$ipHash, $uaHash] = dxf_request_hashes();

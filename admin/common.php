@@ -18,6 +18,11 @@ function dxf_admin_can(PDO $pdo, int $actorId, string $permission): bool
     return function_exists('user_can') && user_can($pdo, $actorId, $permission);
 }
 
+function dxf_admin_icon(string $name, string $class = ''): string
+{
+    return function_exists('svg_ico') ? (string)svg_ico($name, $class) : '';
+}
+
 function dxf_admin_url(string $route = '', array $query = []): string
 {
     $page = 'admin/tools/docx-form' . ($route === '' ? '' : '/' . trim($route, '/'));
@@ -46,9 +51,9 @@ function dxf_admin_reauthorize(PDO $pdo, int $actorId, string $permission): void
 function dxf_admin_nav(PDO $pdo, int $actorId, string $active): void
 {
     $items = [
-        ['workspace', '', dxf_t('Workspace'), DXF_PERMISSION_READ],
-        ['new', 'templates/edit', dxf_t('New template'), DXF_PERMISSION_TEMPLATES],
-        ['audit', 'audit', dxf_t('Audit'), DXF_PERMISSION_AUDIT],
+        ['workspace', '', dxf_t('Overview'), DXF_PERMISSION_READ],
+        ['docx', 'templates', 'DOCX', DXF_PERMISSION_READ],
+        ['audit', 'audit', dxf_t('Activity'), DXF_PERMISSION_AUDIT],
         ['settings', 'settings', dxf_t('Settings'), DXF_PERMISSION_SETTINGS],
     ];
     echo '<nav class="dxf-admin-nav" aria-label="' . dxf_h(dxf_t('DOCX Form workspace')) . '">';

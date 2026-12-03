@@ -83,7 +83,21 @@ function dxf_admin_assets(): void
 {
     $page = trim(dxf_scalar($_GET['page'] ?? ''), '/');
     if ($page !== 'admin/tools/docx-form' && !str_starts_with($page, 'admin/tools/docx-form/')) return;
-    echo '<link rel="stylesheet" href="/static/plugins/docx-form/admin.css?v=' . rawurlencode(DXF_VERSION) . '">' . PHP_EOL;
+    $assetVersion = static function (string $relative): string {
+        $path = dirname(__DIR__) . '/assets/' . $relative;
+        $hash = hash_file('sha256', $path);
+        return rawurlencode(DXF_VERSION . '-' . substr($hash === false ? '0' : $hash, 0, 12));
+    };
+    echo '<link rel="stylesheet" href="/static/plugins/docx-form/admin.css?v=' . $assetVersion('css/admin.css') . '">' . PHP_EOL;
+    echo '<script src="/static/plugins/docx-form/admin.js?v=' . $assetVersion('js/admin.js') . '" defer></script>' . PHP_EOL;
+    if ($page === 'admin/tools/docx-form/templates/edit') {
+        echo '<script src="/static/plugins/docx-form/editor.js?v=' . $assetVersion('js/editor.js') . '" defer></script>' . PHP_EOL;
+    }
+    if ($page === 'admin/tools/docx-form/templates/inspect') {
+        echo '<script src="/static/plugins/docx-form/vendor/jszip.min.js?v=3.10.1" defer></script>' . PHP_EOL;
+        echo '<script src="/static/plugins/docx-form/vendor/docx-preview.min.js?v=0.4.1" defer></script>' . PHP_EOL;
+        echo '<script src="/static/plugins/docx-form/template-preview.js?v=' . $assetVersion('js/template-preview.js') . '" defer></script>' . PHP_EOL;
+    }
 }
 
 function dxf_register_shortcode(): bool

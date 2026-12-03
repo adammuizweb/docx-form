@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 - 2026-12-03
+
+- Separate submitted results from DOCX template management in the dashboard.
+- Add permission-checked correction of pending results with optimistic versioning
+  and plugin/Core audit records.
+- Add a dedicated DOCX list, editor, archive action, and saved-template preview
+  that renders document page artwork and defaults to blank public-style fields.
+- Refresh dashboard navigation, menus, and responsive styling with localized
+  interface text and versioned static assets.
+
 ## 0.5.0 - 2026-12-02
 
 - Format calendar dates as DD-MM-YYYY in newly generated documents, previews,

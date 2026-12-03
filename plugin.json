@@ -1,6 +1,6 @@
 {
   "name": "docx-form",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "title": "DOCX Form",
   "description": "Publish structured document forms and safely generate reviewed or immediate DOCX output.",
   "icon": "icon.svg",
@@ -30,8 +30,14 @@
   "admin": {
     "pages": [
       {"route":"admin/tools/docx-form","file":"admin/index.php","title":"DOCX Form","roles":["admin","editor"],"permission":"plugin.docx-form.workspace.read"},
+      {"route":"admin/tools/docx-form/templates","file":"admin/templates/index.php","title":"DOCX Templates","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.workspace.read"},
       {"route":"admin/tools/docx-form/templates/edit","file":"admin/templates/edit.php","title":"Edit Document Form","hidden":true,"roles":["admin"],"permission":"plugin.docx-form.templates.manage"},
+      {"route":"admin/tools/docx-form/templates/inspect","file":"admin/templates/inspect.php","title":"Preview Document Form","hidden":true,"roles":["admin"],"permission":"plugin.docx-form.templates.manage"},
       {"route":"admin/tools/docx-form/templates/save","file":"admin/templates/save.php","title":"Save Document Form","hidden":true,"roles":["admin"],"permission":"plugin.docx-form.templates.manage"},
+      {"route":"admin/tools/docx-form/templates/archive","file":"admin/templates/archive.php","title":"Archive Document Form","hidden":true,"roles":["admin"],"permission":"plugin.docx-form.templates.manage"},
+      {"route":"admin/tools/docx-form/templates/preview","file":"admin/templates/preview.php","title":"Preview Document Form","response":"download","hidden":true,"roles":["admin"],"permission":"plugin.docx-form.templates.manage"},
+      {"route":"admin/tools/docx-form/submissions/edit","file":"admin/submissions/edit.php","title":"Edit Document Form Result","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
+      {"route":"admin/tools/docx-form/submissions/update","file":"admin/submissions/update.php","title":"Save Document Form Result","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
       {"route":"admin/tools/docx-form/submissions/view","file":"admin/submissions/view.php","title":"Document Form Submission","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
       {"route":"admin/tools/docx-form/submissions/download","file":"admin/submissions/download.php","title":"Download submitted document","response":"download","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
       {"route":"admin/tools/docx-form/submissions/review","file":"admin/submissions/review.php","title":"Review Document Form Submission","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
@@ -50,6 +56,9 @@
       {"from":"assets/css/admin.css","to":"static/plugins/docx-form/admin.css"},
       {"from":"assets/vendor/jszip.min.js","to":"static/plugins/docx-form/vendor/jszip.min.js"},
       {"from":"assets/vendor/docx-preview.min.js","to":"static/plugins/docx-form/vendor/docx-preview.min.js"},
+      {"from":"assets/js/editor.js","to":"static/plugins/docx-form/editor.js"},
+      {"from":"assets/js/admin.js","to":"static/plugins/docx-form/admin.js"},
+      {"from":"assets/js/template-preview.js","to":"static/plugins/docx-form/template-preview.js"},
       {"from":"assets/js/preview.js","to":"static/plugins/docx-form/preview.js"},
       {"from":"assets/js/print.js","to":"static/plugins/docx-form/print.js"}
     ]

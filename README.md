@@ -9,7 +9,7 @@ are authorized independently of the public receipt expiry or revocation and
 are recorded in both the submission events and the Core audit trail.
 They retrieve the original generated file; missing or expired files are never
 silently regenerated. Existing retention settings still apply.
-Version `0.5.0` requires Jyavani `2.3.191+`, PHP `8.1+`, MariaDB
+Version `0.6.0` requires Jyavani `2.3.191+`, PHP `8.1+`, MariaDB
 `10.6+` or MySQL `8.0.16+`, and the PHP extensions declared in `plugin.json`.
 
 ## Workflow
@@ -165,7 +165,7 @@ validation cannot stand in for the runtime trusted sanitizer callback.
 ```sh
 for file in $(git ls-files '*.php'); do php -l "$file"; done
 for test in tests/*.php; do php "$test"; done
-php tools/build-package.php /tmp/opencode/docx-form-0.5.0.zip
+php tools/build-package.php /tmp/opencode/docx-form-0.6.0.zip
 ```
 
 No Composer or runtime framework is required.
