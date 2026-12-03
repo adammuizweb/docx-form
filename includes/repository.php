@@ -32,7 +32,7 @@ function dxf_settings_defaults(): array
     return [
         'preview_mode'=>'shadow',
         'otp_expiry_minutes'=>10,'otp_max_attempts'=>5,'otp_resend_cooldown_seconds'=>60,
-        'rate_window_seconds'=>3600,'rate_max_requests'=>10,'receipt_expiry_hours'=>168,
+        'rate_window_seconds'=>3600,'rate_max_requests'=>10,'receipt_expiry_hours'=>168,'receipt_revisit_enabled'=>1,
         'otp_retention_days'=>7,'pending_retention_days'=>30,'rejected_retention_days'=>30,'approved_retention_days'=>365,
         'output_retention_days'=>90,'event_retention_days'=>365,'staging_retention_hours'=>24,
     ];
@@ -52,7 +52,18 @@ function dxf_settings_from_rows(array $rows): array
     $previewMode = $values['dxf_preview_mode'] ?? null;
     $settings = ['preview_mode'=>in_array($previewMode, ['shadow','rendered_docx'], true) ? $previewMode : $defaults['preview_mode']];
     foreach ($bounds as $name => [$minimum,$maximum]) $settings[$name] = dxf_bounded_int($values['dxf_'.$name] ?? $defaults[$name], $minimum, $maximum, $defaults[$name]);
+    $settings['receipt_revisit_enabled'] = (string)($values['dxf_receipt_revisit_enabled'] ?? '1') === '1' ? 1 : 0;
     return $settings;
+}
+
+function dxf_receipt_effective_expiry(array $submission, array $settings): string
+{
+    $hours = (int)$settings['receipt_expiry_hours'];
+    if (isset($submission['receipt_expiry_hours']) && $submission['receipt_expiry_hours'] !== null) $hours = min($hours, (int)$submission['receipt_expiry_hours']);
+    $created = strtotime((string)$submission['created_at_utc'] . ' UTC');
+    $stored = strtotime((string)$submission['receipt_expires_at_utc'] . ' UTC');
+    if ($created === false || $stored === false) return '1970-01-01 00:00:00';
+    return gmdate('Y-m-d H:i:s', min($stored, $created + $hours * 3600));
 }
 
 function dxf_settings(PDO $pdo): array
@@ -68,7 +79,7 @@ function dxf_public_template(PDO $pdo, string $slug): ?array
 {
     $slug = dxf_slug($slug);
     if ($slug === null) return null;
-    $statement = $pdo->prepare("SELECT t.id,t.slug,t.identity_mode,t.current_version_id,v.display_title AS title,v.display_description AS description,v.workflow_mode,v.descriptor_json,v.descriptor_sha256,v.docx_storage_name,v.docx_sha256,v.source_pdf_storage_name,v.source_pdf_sha256,v.source_pdf_size,v.source_pdf_inline_validated,v.allow_source_view,v.allow_source_download,v.allow_docx_download,v.allow_print,v.allow_pdf FROM dxf_templates t JOIN dxf_template_versions v ON v.id=t.current_version_id AND v.template_id=t.id WHERE t.slug=? AND t.status='published' LIMIT 1");
+    $statement = $pdo->prepare("SELECT t.id,t.slug,t.identity_mode,t.receipt_expiry_hours,t.current_version_id,v.display_title AS title,v.display_description AS description,v.workflow_mode,v.descriptor_json,v.descriptor_sha256,v.docx_storage_name,v.docx_sha256,v.source_pdf_storage_name,v.source_pdf_sha256,v.source_pdf_size,v.source_pdf_inline_validated,v.allow_source_view,v.allow_source_download,v.allow_docx_download,v.allow_print,v.allow_pdf FROM dxf_templates t JOIN dxf_template_versions v ON v.id=t.current_version_id AND v.template_id=t.id WHERE t.slug=? AND t.status='published' LIMIT 1");
     $statement->execute([$slug]);
     $row = $statement->fetch(PDO::FETCH_ASSOC);
     if (!is_array($row)) return null;
@@ -87,10 +98,11 @@ function dxf_receipt_submission(PDO $pdo, string $publicId, string $token, bool 
 {
     $token = dxf_token($token);
     if ($token === null || preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/D', $publicId) !== 1) return null;
-    $statement = $pdo->prepare('SELECT s.*,v.display_title AS title,v.display_description AS description,v.workflow_mode,v.descriptor_json,v.descriptor_sha256,v.allow_docx_download,v.allow_print,v.allow_pdf FROM dxf_submissions s JOIN dxf_template_versions v ON v.id=s.template_version_id AND v.template_id=s.template_id WHERE s.public_id=? AND s.receipt_token_hash=? AND s.receipt_revoked_at_utc IS NULL AND s.receipt_expires_at_utc>? LIMIT 1' . ($lock ? ' FOR UPDATE' : ''));
+    $statement = $pdo->prepare('SELECT s.*,t.receipt_expiry_hours,v.display_title AS title,v.display_description AS description,v.workflow_mode,v.descriptor_json,v.descriptor_sha256,v.allow_docx_download,v.allow_print,v.allow_pdf FROM dxf_submissions s JOIN dxf_templates t ON t.id=s.template_id JOIN dxf_template_versions v ON v.id=s.template_version_id AND v.template_id=s.template_id WHERE s.public_id=? AND s.receipt_token_hash=? AND s.receipt_revoked_at_utc IS NULL AND s.receipt_expires_at_utc>? LIMIT 1' . ($lock ? ' FOR UPDATE' : ''));
     $statement->execute([$publicId,hash('sha256', $token),dxf_now_utc()]);
     $row = $statement->fetch(PDO::FETCH_ASSOC);
     if (!is_array($row)) return null;
+    if (dxf_receipt_effective_expiry($row, dxf_settings($pdo)) <= dxf_now_utc()) return null;
     try {
         $row['descriptor'] = dxf_descriptor_validate((array)json_decode((string)$row['descriptor_json'], true, 32, JSON_THROW_ON_ERROR));
         $row['values'] = (array)json_decode((string)$row['values_json'], true, 32, JSON_THROW_ON_ERROR);

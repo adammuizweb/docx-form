@@ -9,7 +9,7 @@ are authorized independently of the public receipt expiry or revocation and
 are recorded in both the submission events and the Core audit trail.
 They retrieve the original generated file; missing or expired files are never
 silently regenerated. Existing retention settings still apply.
-Version `0.6.0` requires Jyavani `2.3.191+`, PHP `8.1+`, MariaDB
+Version `0.7.0` requires Jyavani `2.3.191+`, PHP `8.1+`, MariaDB
 `10.6+` or MySQL `8.0.16+`, and the PHP extensions declared in `plugin.json`.
 
 ## Workflow
@@ -27,6 +27,14 @@ Version `0.6.0` requires Jyavani `2.3.191+`, PHP `8.1+`, MariaDB
    requires generated DOCX download to be enabled.
 5. A non-secret receipt UUID plus its scoped browser capability cookie can
    retrieve approved or ready enabled output until the configured receipt expiry.
+   The global receipt setting may instead allow only one opening: a single
+   15-minute browser session for the receipt, downloads, and print view.
+   Template-specific lifetimes may shorten, but never extend, the global limit.
+   Changing either limit shortens existing receipts immediately; it never
+   extends an already-issued expiry. Public access can also be revoked in bulk.
+   A copied URL alone never grants access, but possession of browser capability
+   cookies remains sensitive. Use email OTP rather than self-declared identity
+   when the submitter's identity must be verified.
 
 The Settings page can switch public previews between the fast descriptor-based
 shadow view and a rendered DOCX view. Rendered previews are available only for
@@ -165,7 +173,7 @@ validation cannot stand in for the runtime trusted sanitizer callback.
 ```sh
 for file in $(git ls-files '*.php'); do php -l "$file"; done
 for test in tests/*.php; do php "$test"; done
-php tools/build-package.php /tmp/opencode/docx-form-0.6.0.zip
+php tools/build-package.php /tmp/opencode/docx-form-0.7.0.zip
 ```
 
 No Composer or runtime framework is required.

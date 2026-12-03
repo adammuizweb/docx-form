@@ -223,8 +223,239 @@ function dxf_replace_paragraph_tokens(DOMXPath $xpath, DOMNode $paragraph, array
 
 function dxf_set_word_text(DOMElement $element, string $value): void
 {
-    while ($element->firstChild !== null) $element->removeChild($element->firstChild);
-    $element->appendChild($element->ownerDocument->createTextNode($value));
+    // A newline inside w:t is not a Word line break; it must be a sibling w:br.
+    $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", $value));
+    $write = static function (DOMElement $text, string $line): void {
+        $text->textContent = $line;
+        if ($line !== trim($line, " \t")) {
+            $text->setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+        } else {
+            $text->removeAttributeNS('http://www.w3.org/XML/1998/namespace', 'space');
+        }
+    };
+    $write($element, array_shift($lines));
+    $previous = $element;
+    $parent = $element->parentNode;
+    if ($parent === null) return;
+    foreach ($lines as $line) {
+        $break = $element->ownerDocument->createElementNS($element->namespaceURI, 'w:br');
+        $parent->insertBefore($break, $previous->nextSibling);
+        $text = $element->ownerDocument->createElementNS($element->namespaceURI, 'w:t');
+        $write($text, $line);
+        $parent->insertBefore($text, $break->nextSibling);
+        $previous = $text;
+    }
+}
+
+/** Wrap a ruled-table line conservatively so Word does not wrap inside one underlined row. */
+function dxf_estimated_text_width(string $text): float
+{
+    $width = 0.0;
+    foreach (preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $char) {
+        if ($char === ' ' || $char === "\t") $width += 0.28;
+        elseif (str_contains('WM@', $char)) $width += 0.96;
+        elseif (str_contains('mw', $char)) $width += 0.8;
+        elseif (str_contains('ilI.,:;!|', $char)) $width += 0.3;
+        elseif (preg_match('/[A-Z]/', $char)) $width += 0.7;
+        elseif (preg_match('/[a-z0-9]/', $char)) $width += 0.53;
+        else $width += mb_strwidth($char, 'UTF-8') > 1 ? 1.0 : 0.6;
+    }
+    return $width;
+}
+
+function dxf_wrap_ruled_line(string $line, float $limit): array
+{
+    if ($line === '') return [''];
+    $wrapped = [];
+    $current = '';
+    foreach (preg_split('/(?<=\s)|(?=\s)/u', $line, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+        $candidate = $current . $part;
+        if ($current !== '' && dxf_estimated_text_width($candidate) > $limit) {
+            $wrapped[] = rtrim($current);
+            $current = ltrim($part);
+        } else {
+            $current = $candidate;
+        }
+        while (dxf_estimated_text_width($current) > $limit) {
+            $cut = 0;
+            while ($cut < mb_strlen($current, 'UTF-8')
+                && dxf_estimated_text_width(mb_substr($current, 0, $cut + 1, 'UTF-8')) <= $limit) $cut++;
+            $wrapped[] = mb_substr($current, 0, max(1, $cut), 'UTF-8');
+            $current = mb_substr($current, max(1, $cut), null, 'UTF-8');
+        }
+    }
+    $wrapped[] = $current;
+    return $wrapped;
+}
+
+/** Put textarea lines into an existing one-column ruled table, when the template provides blank rows. */
+function dxf_fill_ruled_table_lines(DOMXPath $xpath, DOMNode $paragraph, array $values): array
+{
+    $cell = $paragraph->parentNode;
+    $row = $cell?->parentNode;
+    $table = $row?->parentNode;
+    if (!$cell instanceof DOMElement || $cell->localName !== 'tc'
+        || !$row instanceof DOMElement || $row->localName !== 'tr'
+        || !$table instanceof DOMElement || $table->localName !== 'tbl') return $values;
+    $rows = $xpath->query('./w:tr', $table);
+    if ($rows === false || $rows->length < 2 || !$rows->item(0)->isSameNode($row)
+        || $xpath->query('./w:tc', $row)?->length !== 1) return $values;
+
+    $token = trim($paragraph->textContent);
+    if (!array_key_exists($token, $values)) return $values;
+    $grid = $xpath->query('./w:tblGrid/w:gridCol', $table)?->item(0);
+    $font = $xpath->query('./w:pPr/w:rPr/w:sz', $paragraph)?->item(0);
+    $widthTwips = $grid instanceof DOMElement ? (int)$grid->getAttributeNS($paragraph->namespaceURI, 'w') : 0;
+    $fontHalfPoints = $font instanceof DOMElement ? (int)$font->getAttributeNS($paragraph->namespaceURI, 'val') : 0;
+    $limit = $widthTwips > 0 && $fontHalfPoints > 0
+        ? max(10.0, min(100.0, ((($widthTwips / 20) - 24) / ($fontHalfPoints / 2)) * 0.9))
+        : 0.0;
+    $lines = [];
+    foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", (string)$values[$token])) as $manualLine) {
+        array_push($lines, ...($limit > 0 ? dxf_wrap_ruled_line($manualLine, $limit) : [$manualLine]));
+    }
+    if (count($lines) < 2 || count($lines) > $rows->length) return $values;
+    $targets = [];
+    for ($index = 1; $index < $rows->length; $index++) {
+        $nextRow = $rows->item($index);
+        if (!$nextRow instanceof DOMElement || $xpath->query('./w:tc', $nextRow)?->length !== 1) return $values;
+        $nextParagraph = $xpath->query('./w:tc/w:p', $nextRow)?->item(0);
+        if (!$nextParagraph instanceof DOMElement || trim($nextRow->textContent) !== '') return $values;
+        $targets[] = $nextParagraph;
+    }
+    foreach (array_slice($lines, 1) as $index => $line) {
+        $run = $paragraph->ownerDocument->createElementNS($paragraph->namespaceURI, 'w:r');
+        $text = $paragraph->ownerDocument->createElementNS($paragraph->namespaceURI, 'w:t');
+        dxf_set_word_text($text, $line);
+        $run->appendChild($text);
+        $targets[$index]->appendChild($run);
+    }
+    $values[$token] = $lines[0];
+    return $values;
+}
+
+/** Keep the chosen radio value bold and black without carrying template highlight colors. */
+function dxf_style_radio_value(DOMXPath $xpath, DOMNode $paragraph, string $token): void
+{
+    $namespace = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    foreach ($xpath->query('./w:r', $paragraph) ?: [] as $run) {
+        $texts = $xpath->query('./w:t', $run);
+        if ($texts === false || $texts->length !== 1 || $xpath->query('./*[not(self::w:rPr or self::w:t or self::w:tab)]', $run)?->length) continue;
+        $text = $texts->item(0);
+        if (!$text instanceof DOMElement || !str_contains($text->textContent, $token)) continue;
+        $original = $text->textContent;
+        $offset = strpos($original, $token);
+        $before = substr($original, 0, $offset);
+        $after = substr($original, $offset + strlen($token));
+        $choiceRun = $run->cloneNode(true);
+        foreach (iterator_to_array($xpath->query('./w:tab', $choiceRun) ?: []) as $tab) $choiceRun->removeChild($tab);
+        $choiceText = $xpath->query('./w:t', $choiceRun)?->item(0);
+        if (!$choiceText instanceof DOMElement) return;
+        dxf_set_word_text($choiceText, $token);
+        $properties = $xpath->query('./w:rPr', $choiceRun)?->item(0);
+        if (!$properties instanceof DOMElement) {
+            $properties = $paragraph->ownerDocument->createElementNS($namespace, 'w:rPr');
+            $choiceRun->insertBefore($properties, $choiceRun->firstChild);
+        }
+        foreach (iterator_to_array($properties->childNodes) as $property) {
+            if ($property instanceof DOMElement && in_array($property->localName, ['color', 'shd', 'highlight'], true)) {
+                $properties->removeChild($property);
+            }
+        }
+        if (!$xpath->query('./w:b', $properties)?->length) $properties->appendChild($paragraph->ownerDocument->createElementNS($namespace, 'w:b'));
+        if ($before !== '' || $xpath->query('./w:tab', $run)?->length) {
+            dxf_set_word_text($text, $before);
+            $run->parentNode->insertBefore($choiceRun, $run->nextSibling);
+        } else {
+            $run->parentNode->replaceChild($choiceRun, $run);
+        }
+        if ($after !== '') {
+            $suffixRun = $run->cloneNode(true);
+            foreach (iterator_to_array($xpath->query('./w:tab', $suffixRun) ?: []) as $tab) $suffixRun->removeChild($tab);
+            $suffixText = $xpath->query('./w:t', $suffixRun)?->item(0);
+            if ($suffixText instanceof DOMElement) {
+                dxf_set_word_text($suffixText, $after);
+                $choiceRun->parentNode->insertBefore($suffixRun, $choiceRun->nextSibling);
+            }
+        }
+        return;
+    }
+}
+
+/** Mark a printed radio-choice list only when every declared option has a matching paragraph. */
+function dxf_mark_radio_options(DOMXPath $xpath, array $descriptor, array $fieldValues): void
+{
+    $paragraphs = $xpath->query('//w:p');
+    if ($paragraphs === false) return;
+    $all = iterator_to_array($paragraphs);
+    $namespace = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    $normalize = static function (string $text): string {
+        $text = preg_replace('/\s+/u', ' ', trim($text)) ?? trim($text);
+        return preg_replace('~\s*/\s*~u', '/', $text) ?? $text;
+    };
+    foreach ($descriptor['fields'] as $field) {
+        if ($field['type'] !== 'radio' || ($fieldValues[$field['key']] ?? '') === '') continue;
+        $anchor = null;
+        foreach ($all as $index => $paragraph) {
+            if (str_contains($paragraph->textContent, $field['token'])) { $anchor = $index; break; }
+        }
+        if ($anchor === null) continue;
+        dxf_style_radio_value($xpath, $all[$anchor], $field['token']);
+        $matches = [];
+        foreach ($field['options'] as $option) {
+            $label = $normalize($option['label']);
+            for ($index = $anchor + 1; $index < min(count($all), $anchor + 25); $index++) {
+                $candidate = $normalize($all[$index]->textContent);
+                if ($candidate === $label || str_starts_with($candidate, $label . ' ')) {
+                    if (in_array($index, $matches, true)) { $matches = []; break; }
+                    $matches[$option['value']] = $index;
+                    break;
+                }
+            }
+        }
+        if (count($matches) !== count($field['options'])) continue;
+        foreach ($matches as $value => $index) {
+            $paragraph = $all[$index];
+            if ($value === $fieldValues[$field['key']]) {
+                $runs = iterator_to_array($xpath->query('./w:r', $paragraph) ?: []);
+                if ($runs === [] || $xpath->query('./*[not(self::w:pPr or self::w:r or self::w:proofErr)]', $paragraph)?->length) continue;
+                foreach ($runs as $run) {
+                    if ($xpath->query('./*[not(self::w:rPr or self::w:t)]', $run)?->length) continue 2;
+                }
+                $text = '';
+                foreach ($runs as $run) foreach ($xpath->query('./w:t', $run) ?: [] as $node) $text .= $node->textContent;
+                $run = $paragraph->ownerDocument->createElementNS($namespace, 'w:r');
+                $firstProperties = $xpath->query('./w:rPr', $runs[0])?->item(0);
+                $properties = $firstProperties instanceof DOMElement
+                    ? $firstProperties->cloneNode(true)
+                    : $paragraph->ownerDocument->createElementNS($namespace, 'w:rPr');
+                $border = $paragraph->ownerDocument->createElementNS($namespace, 'w:bdr');
+                $border->setAttributeNS($namespace, 'w:val', 'single');
+                $border->setAttributeNS($namespace, 'w:sz', '12');
+                $border->setAttributeNS($namespace, 'w:space', '5');
+                $border->setAttributeNS($namespace, 'w:color', '2B6CB0');
+                $properties->appendChild($border);
+                $run->appendChild($properties);
+                $wordText = $paragraph->ownerDocument->createElementNS($namespace, 'w:t');
+                dxf_set_word_text($wordText, $text);
+                $run->appendChild($wordText);
+                foreach (iterator_to_array($paragraph->childNodes) as $child) {
+                    if ($child instanceof DOMElement && $child->localName !== 'pPr') $paragraph->removeChild($child);
+                }
+                $paragraph->appendChild($run);
+            } else {
+                foreach ($xpath->query('.//w:r', $paragraph) ?: [] as $run) {
+                    $properties = $xpath->query('./w:rPr', $run)?->item(0);
+                    if (!$properties instanceof DOMElement) {
+                        $properties = $paragraph->ownerDocument->createElementNS($namespace, 'w:rPr');
+                        $run->insertBefore($properties, $run->firstChild);
+                    }
+                    if ($xpath->query('./w:strike', $properties)?->length) continue;
+                    $properties->appendChild($paragraph->ownerDocument->createElementNS($namespace, 'w:strike'));
+                }
+            }
+        }
+    }
 }
 
 function dxf_generate_docx(string $source, array $descriptor, array $fieldValues, string $destination): array
@@ -252,7 +483,11 @@ function dxf_generate_docx(string $source, array $descriptor, array $fieldValues
             $document = dxf_xml_document($xml, $name);
             $xpath = new DOMXPath($document);
             $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
-            foreach ($xpath->query('//w:p') ?: [] as $paragraph) $replaced += dxf_replace_paragraph_tokens($xpath, $paragraph, $tokens);
+            dxf_mark_radio_options($xpath, $descriptor, $fieldValues);
+            foreach ($xpath->query('//w:p') ?: [] as $paragraph) {
+                $paragraphValues = dxf_fill_ruled_table_lines($xpath, $paragraph, $tokens);
+                $replaced += dxf_replace_paragraph_tokens($xpath, $paragraph, $paragraphValues);
+            }
             $serialized = $document->saveXML();
             if (!is_string($serialized) || !$zip->addFromString($name, $serialized)) throw new RuntimeException('DOCX output XML could not be saved.');
         }

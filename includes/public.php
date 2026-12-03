@@ -104,7 +104,7 @@ function dxf_public_rate(PDO $pdo, string $action, int $multiplier = 1): void
     if (!dxf_rate_limit($pdo, $action, $settings['rate_max_requests'] * $multiplier, $settings['rate_window_seconds'])) dxf_public_error(429, dxf_t('Too many requests. Please try again later.'));
 }
 
-function dxf_public_document(string $content, string $title, string $description = '', bool $renderedPreview = false): never
+function dxf_public_document(string $content, string $title, string $description = '', bool $renderedPreview = false, bool $siteLayout = false): never
 {
     header('Cache-Control: no-store, private, max-age=0');
     header('Referrer-Policy: no-referrer');
@@ -113,9 +113,27 @@ function dxf_public_document(string $content, string $title, string $description
     header('X-Robots-Tag: noindex, nofollow');
     $stylePolicy = $renderedPreview ? "style-src 'self' 'unsafe-inline';" : "style-src 'self';";
     $connectPolicy = $renderedPreview ? "connect-src 'self';" : "connect-src 'none';";
-    header("Content-Security-Policy: default-src 'none'; {$stylePolicy} script-src 'self'; img-src 'self' data:; font-src 'self' data:; {$connectPolicy} frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    if (!$siteLayout) header("Content-Security-Policy: default-src 'none'; {$stylePolicy} script-src 'self'; img-src 'self' data:; font-src 'self' data:; {$connectPolicy} frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     header('Content-Type: text/html; charset=UTF-8');
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
+    if ($siteLayout) {
+        $layout = defined('BACKEND_PATH') ? dirname((string)BACKEND_PATH) . '/app/layout.php' : '';
+        if (!is_file($layout)) throw new RuntimeException('Public theme layout is unavailable.');
+        add_action('jy_head', static function (): void {
+            $hash = hash_file('sha256', dirname(__DIR__) . '/assets/css/frontend.css');
+            echo '<link rel="stylesheet" href="/static/plugins/docx-form/frontend.css?v=' . rawurlencode(DXF_VERSION . '-' . substr($hash === false ? '0' : $hash, 0, 12)) . '">' . PHP_EOL;
+        });
+        $content_html = $content;
+        $page_title = $title;
+        $metaDesc = $description;
+        $context_for_layout = 'docx-form.public';
+        $layout_full_width = true;
+        $enable_sidebar = false;
+        $post = null;
+        $GLOBALS['robots_meta'] = 'noindex,nofollow';
+        require $layout;
+        exit;
+    }
     $locale = function_exists('get_locale') ? str_replace('_', '-', (string)get_locale()) : 'en';
     if (preg_match('/\A[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?\z/D', $locale) !== 1) $locale = 'en';
     echo '<!doctype html><html lang="'.dxf_h($locale).'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>'.dxf_h($title).'</title>';
@@ -129,11 +147,11 @@ function dxf_public_list(PDO $pdo): never
     if (!in_array(($_SERVER['REQUEST_METHOD'] ?? ''), ['GET', 'HEAD'], true)) dxf_public_error(405, dxf_t('Method not allowed.'));
     dxf_public_rate($pdo, 'list', 10);
     $rows = $pdo->query("SELECT v.display_title AS title,t.slug,v.display_description AS description FROM dxf_templates t JOIN dxf_template_versions v ON v.id=t.current_version_id AND v.template_id=t.id WHERE t.status='published' ORDER BY v.display_title,t.id LIMIT 100")->fetchAll(PDO::FETCH_ASSOC) ?: [];
-    $html = '<main class="dxf-shell"><header class="dxf-hero"><span>' . dxf_h(dxf_t('Document services')) . '</span><h1>' . dxf_h(dxf_t('Document forms')) . '</h1><p>' . dxf_h(dxf_t('Choose a published form to prepare a document submission.')) . '</p></header><div class="dxf-card-grid">';
-    foreach ($rows as $row) $html .= '<article class="dxf-card"><h2>' . dxf_h($row['title']) . '</h2><p>' . dxf_h($row['description']) . '</p><a href="/document-forms/' . rawurlencode((string)$row['slug']) . '/">' . dxf_h(dxf_t('Open form')) . '</a></article>';
+    $html = '<main class="dxf-shell dxf-shell--list"><header class="dxf-hero"><span>' . dxf_h(dxf_t('Document services')) . '</span><h1>' . dxf_h(dxf_t('Document forms')) . '</h1><p>' . dxf_h(dxf_t('Choose a published form to prepare a document submission.')) . '</p></header><div class="dxf-list-heading"><div><span class="dxf-section-kicker">' . dxf_h(dxf_t('Available forms')) . '</span><p>' . dxf_h(dxf_t('Select a form to begin.')) . '</p></div><strong>' . count($rows) . '</strong></div><div class="dxf-card-grid">';
+    foreach ($rows as $index => $row) $html .= '<article class="dxf-card"><div class="dxf-card-top"><span class="dxf-card-index">' . str_pad((string)($index + 1), 2, '0', STR_PAD_LEFT) . '</span><span class="dxf-card-glyph" aria-hidden="true">↗</span></div><h2>' . dxf_h($row['title']) . '</h2><p>' . dxf_h($row['description']) . '</p><a href="/document-forms/' . rawurlencode((string)$row['slug']) . '/">' . dxf_h(dxf_t('Open form')) . '<span aria-hidden="true"> →</span></a></article>';
     if ($rows === []) $html .= '<p class="dxf-empty">' . dxf_h(dxf_t('No document forms are currently available.')) . '</p>';
     $html .= '</div></main>';
-    dxf_public_document($html, dxf_t('Document forms'));
+    dxf_public_document($html, dxf_t('Document forms'), '', false, true);
 }
 
 function dxf_challenge_state(PDO $pdo, int $templateId, int $versionId, string $token): ?array
@@ -159,7 +177,7 @@ function dxf_public_form(PDO $pdo, array $template): never
         && (string)$template['workflow_mode'] === 'immediate_download'
         && (int)$template['allow_docx_download'] === 1;
     $csrf = dxf_public_csrf_token();
-    $html = '<main class="dxf-shell dxf-shell--form"><a class="dxf-back" href="/document-forms/">' . dxf_h(dxf_t('All document forms')) . '</a><header class="dxf-hero"><span>' . dxf_h(dxf_t('Document form')) . '</span><h1>' . dxf_h($template['title']) . '</h1><p>' . dxf_h($template['description']) . '</p></header>';
+    $html = '<main class="dxf-shell dxf-shell--form"><a class="dxf-back" href="/document-forms/"><span aria-hidden="true">← </span>' . dxf_h(dxf_t('All document forms')) . '</a><header class="dxf-hero"><span>' . dxf_h(dxf_t('Document form')) . '</span><h1>' . dxf_h($template['title']) . '</h1><p>' . dxf_h($template['description']) . '</p></header>';
     if ((string)$template['identity_mode'] === 'email_otp') {
         $html .= '<section class="dxf-identity"><h2>' . dxf_h(dxf_t('Email verification')) . '</h2>';
         if (!$verified) {
@@ -174,7 +192,7 @@ function dxf_public_form(PDO $pdo, array $template): never
     }
     $disabled = (string)$template['identity_mode'] === 'email_otp' && !$verified;
     $previewAttributes = $renderedPreview ? ' data-preview-url="/document-forms/' . rawurlencode((string)$template['slug']) . '/preview/" data-preview-loading="' . dxf_h(dxf_t('Generating document preview...')) . '" data-preview-rendered="' . dxf_h(dxf_t('Document preview updated')) . '" data-preview-error="' . dxf_h(dxf_t('Rendered preview is temporarily unavailable. Showing the field summary instead.')) . '"' : '';
-    $html .= '<div class="dxf-workspace"><form class="dxf-form" method="post" action="/document-forms/' . rawurlencode((string)$template['slug']) . '/submit/" data-dxf-form data-preview-empty="' . dxf_h(dxf_t('Not provided')) . '" data-preview-updated="' . dxf_h(dxf_t('Preview updated')) . '"' . $previewAttributes . '><input type="hidden" name="csrf_token" value="' . dxf_h($csrf) . '"><input type="hidden" name="idempotency" value="' . bin2hex(random_bytes(32)) . '"><fieldset' . ($disabled ? ' disabled' : '') . '><legend class="dxf-sr-only">' . dxf_h(dxf_t('Document details')) . '</legend>';
+    $html .= '<div class="dxf-workspace"><form class="dxf-form" method="post" action="/document-forms/' . rawurlencode((string)$template['slug']) . '/submit/" data-dxf-form data-preview-empty="' . dxf_h(dxf_t('Not provided')) . '" data-preview-updated="' . dxf_h(dxf_t('Preview updated')) . '"' . $previewAttributes . '><input type="hidden" name="csrf_token" value="' . dxf_h($csrf) . '"><input type="hidden" name="idempotency" value="' . bin2hex(random_bytes(32)) . '"><div class="dxf-form-intro"><span class="dxf-section-kicker">' . dxf_h(dxf_t('Document details')) . '</span><p>' . dxf_h(dxf_t('Fields marked * are required.')) . '</p></div><fieldset' . ($disabled ? ' disabled' : '') . '><legend class="dxf-sr-only">' . dxf_h(dxf_t('Document details')) . '</legend>';
     foreach ($descriptor['fields'] as $index => $field) {
         $id = 'dxf-field-' . $index;
         $required = $field['required'] ? ' required' : '';
@@ -221,8 +239,9 @@ function dxf_public_form(PDO $pdo, array $template): never
         $html .= '</nav>';
     }
     if ($renderedPreview) $html .= '<script src="/static/plugins/docx-form/vendor/jszip.min.js?v=3.10.1" defer></script><script src="/static/plugins/docx-form/vendor/docx-preview.min.js?v=0.4.1" defer></script>';
-    $html .= '<script src="/static/plugins/docx-form/preview.js?v=' . rawurlencode(DXF_VERSION) . '" defer></script></main>';
-    dxf_public_document($html, (string)$template['title'], (string)$template['description'], $renderedPreview);
+    $previewHash = hash_file('sha256', dirname(__DIR__) . '/assets/js/preview.js');
+    $html .= '<script src="/static/plugins/docx-form/preview.js?v=' . rawurlencode(DXF_VERSION . '-' . substr($previewHash === false ? '0' : $previewHash, 0, 12)) . '" defer></script></main>';
+    dxf_public_document($html, (string)$template['title'], (string)$template['description'], $renderedPreview, true);
 }
 
 function dxf_public_preview(PDO $pdo, array $template): never
@@ -422,7 +441,8 @@ function dxf_public_submit(PDO $pdo, array $template): never
         if (strlen($valuesJson) > 131072) throw new DomainException('Submitted values exceed the allowed size.');
         $publicId = dxf_uuid();
         $now = dxf_now_utc();
-        $receiptExpires = gmdate('Y-m-d H:i:s', time() + $settings['receipt_expiry_hours'] * 3600);
+        $receiptHours = min((int)$settings['receipt_expiry_hours'], (int)($template['receipt_expiry_hours'] ?? $settings['receipt_expiry_hours']));
+        $receiptExpires = gmdate('Y-m-d H:i:s', time() + $receiptHours * 3600);
         $insert = $pdo->prepare("INSERT INTO dxf_submissions (public_id,template_id,template_version_id,identity_mode,identity_json,identity_sha256,values_json,values_sha256,idempotency_hash,receipt_token_hash,receipt_expires_at_utc,status,created_at_utc,updated_at_utc) VALUES (?,?,?,?,?,?,?,?,?,?,?,'pending',?,?)");
         $insert->execute([$publicId,(int)$template['id'],(int)$template['current_version_id'],(string)$template['identity_mode'],$identityJson,hash('sha256',$identityJson),$valuesJson,hash('sha256',$valuesJson),$idempotencyHash,hash('sha256',$receipt),$receiptExpires,$now,$now]);
         $submissionId = (int)$pdo->lastInsertId();
@@ -465,40 +485,87 @@ function dxf_public_submit(PDO $pdo, array $template): never
 function dxf_public_receipt_submission(PDO $pdo, string $publicId): ?array
 {
     $token = dxf_capability_cookie(dxf_cookie_name('receipt', $publicId));
-    return $token === null ? null : dxf_receipt_submission($pdo, $publicId, $token);
+    $submission = $token === null ? null : dxf_receipt_submission($pdo, $publicId, $token);
+    if ($submission === null) return null;
+    if (dxf_settings($pdo)['receipt_revisit_enabled'] === 1) return $submission;
+    $session = dxf_capability_cookie(dxf_cookie_name('receipt_session', $publicId));
+    if ($session === null || $submission['receipt_session_hash'] === null || !hash_equals((string)$submission['receipt_session_hash'], hash('sha256', $session))
+        || (string)$submission['receipt_session_expires_at_utc'] <= dxf_now_utc()) return null;
+    return $submission;
+}
+
+function dxf_public_open_receipt_once(PDO $pdo, string $publicId): ?array
+{
+    $token = dxf_capability_cookie(dxf_cookie_name('receipt', $publicId));
+    if ($token === null) return null;
+    $pdo->beginTransaction();
+    try {
+        $submission = dxf_receipt_submission($pdo, $publicId, $token, true);
+        if ($submission === null) { $pdo->rollBack(); return null; }
+        if (dxf_settings($pdo)['receipt_revisit_enabled'] === 1) { $pdo->commit(); return $submission; }
+        $session = dxf_capability_cookie(dxf_cookie_name('receipt_session', $publicId));
+        if ($submission['receipt_opened_at_utc'] !== null) {
+            $valid = $session !== null && $submission['receipt_session_hash'] !== null
+                && hash_equals((string)$submission['receipt_session_hash'], hash('sha256', $session))
+                && (string)$submission['receipt_session_expires_at_utc'] > dxf_now_utc();
+            $pdo->commit();
+            return $valid ? $submission : null;
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') { $pdo->rollBack(); return null; }
+        $session = bin2hex(random_bytes(32));
+        $now = dxf_now_utc();
+        $expires = gmdate('Y-m-d H:i:s', min(time() + 900, strtotime(dxf_receipt_effective_expiry($submission, dxf_settings($pdo)) . ' UTC')));
+        $update = $pdo->prepare('UPDATE dxf_submissions SET receipt_opened_at_utc=?,receipt_session_hash=?,receipt_session_expires_at_utc=? WHERE id=? AND receipt_opened_at_utc IS NULL');
+        $update->execute([$now, hash('sha256', $session), $expires, (int)$submission['id']]);
+        if ($update->rowCount() !== 1) throw new RuntimeException('Receipt session changed.');
+        dxf_set_capability_cookie(dxf_cookie_name('receipt_session', $publicId), $session, '/document-forms/receipt/' . $publicId, strtotime($expires . ' UTC'));
+        $pdo->commit();
+        return $submission;
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
 }
 
 function dxf_public_receipt(PDO $pdo, string $publicId): never
 {
     if (!in_array(($_SERVER['REQUEST_METHOD'] ?? ''), ['GET', 'HEAD'], true)) dxf_public_error(405, dxf_t('Method not allowed.'));
     dxf_public_rate($pdo, 'receipt', 10);
-    $submission = dxf_public_receipt_submission($pdo, $publicId);
+    $submission = dxf_public_open_receipt_once($pdo, $publicId);
     if ($submission === null) dxf_public_error(404, dxf_t('Receipt not found.'));
     header('X-Robots-Tag: noindex, nofollow');
     $status = (string)$submission['status'];
-    $html = '<main class="dxf-shell"><section class="dxf-receipt"><span>' . dxf_h(dxf_t('Submission receipt')) . '</span><h1>' . dxf_h($submission['title']) . '</h1><p><strong>' . dxf_h(dxf_t('Status')) . ':</strong> ' . dxf_h(dxf_t(ucfirst($status))) . '</p>';
+    $stateClass = in_array($status, ['pending', 'approved', 'ready', 'rejected'], true) ? $status : 'pending';
+    $html = '<main class="dxf-shell dxf-shell--receipt"><a class="dxf-back" href="/document-forms/"><span aria-hidden="true">← </span>' . dxf_h(dxf_t('All document forms')) . '</a><section class="dxf-receipt dxf-receipt--' . $stateClass . '"><div class="dxf-receipt-head"><span class="dxf-section-kicker">' . dxf_h(dxf_t('Submission receipt')) . '</span><span class="dxf-receipt-status"><span aria-hidden="true"></span>' . dxf_h(dxf_t(ucfirst($status))) . '</span></div><h1>' . dxf_h($submission['title']) . '</h1><div class="dxf-receipt-message">';
     if ($status === 'pending') $html .= '<p>' . dxf_h(dxf_t('Your submission is awaiting review. Return with this browser before the receipt expires.')) . '</p>';
     elseif ($status === 'rejected') $html .= '<p>' . dxf_h(dxf_t('This submission was not approved.')) . '</p>';
-    elseif (in_array($status, ['approved','ready'], true)) {
-        if ($status === 'ready') $html .= '<p>' . dxf_h(dxf_t('Your document is ready.')) . '</p>';
-        $html .= '<nav aria-label="' . dxf_h(dxf_t('Available output')) . '">';
-        if ((int)$submission['allow_docx_download'] && $submission['output_docx_storage_name']) $html .= '<a href="/document-forms/receipt/' . $publicId . '/docx/">' . dxf_h(dxf_t('Download DOCX')) . '</a>';
-        if ((int)$submission['allow_pdf'] && $submission['output_pdf_storage_name']) $html .= '<a href="/document-forms/receipt/' . $publicId . '/pdf/">' . dxf_h(dxf_t('Download PDF')) . '</a>';
-        if ((int)$submission['allow_print']) $html .= '<a href="/document-forms/receipt/' . $publicId . '/print/">' . dxf_h(dxf_t('Print submission')) . '</a>';
-        $html .= '</nav>';
+    elseif (in_array($status, ['approved','ready'], true)) $html .= '<p>' . dxf_h(dxf_t('Your document is ready.')) . '</p>';
+    $html .= '</div><div class="dxf-receipt-reference"><span>' . dxf_h(dxf_t('Reference')) . '</span><code>' . dxf_h($publicId) . '</code></div>';
+    if (in_array($status, ['approved','ready'], true)) {
+        $html .= '<div class="dxf-receipt-downloads"><span class="dxf-section-kicker">' . dxf_h(dxf_t('Available output')) . '</span><nav aria-label="' . dxf_h(dxf_t('Available output')) . '">';
+        if ((int)$submission['allow_docx_download'] && $submission['output_docx_storage_name']) $html .= '<a class="dxf-download dxf-download--primary" href="/document-forms/receipt/' . $publicId . '/docx/">' . dxf_h(dxf_t('Download DOCX')) . '<span aria-hidden="true">↗</span></a>';
+        if ((int)$submission['allow_pdf'] && $submission['output_pdf_storage_name']) $html .= '<a class="dxf-download" href="/document-forms/receipt/' . $publicId . '/pdf/">' . dxf_h(dxf_t('Download PDF')) . '<span aria-hidden="true">↗</span></a>';
+        if ((int)$submission['allow_print']) $html .= '<a class="dxf-download" href="/document-forms/receipt/' . $publicId . '/print/">' . dxf_h(dxf_t('Print submission')) . '<span aria-hidden="true">↗</span></a>';
+        $html .= '</nav></div>';
     }
     $html .= '</section></main>';
-    dxf_public_document($html, dxf_t('Submission receipt'));
+    dxf_public_document($html, dxf_t('Submission receipt'), '', false, true);
 }
 
 function dxf_log_retrieval(PDO $pdo, array $submission, string $event): void
 {
     $pdo->beginTransaction();
     try {
-        $lock = $pdo->prepare('SELECT status,receipt_expires_at_utc,receipt_revoked_at_utc FROM dxf_submissions WHERE id=? LIMIT 1 FOR UPDATE');
+        $lock = $pdo->prepare('SELECT s.status,s.receipt_expires_at_utc,s.receipt_revoked_at_utc,s.receipt_session_hash,s.receipt_session_expires_at_utc,s.created_at_utc,t.receipt_expiry_hours FROM dxf_submissions s JOIN dxf_templates t ON t.id=s.template_id WHERE s.id=? LIMIT 1 FOR UPDATE');
         $lock->execute([(int)$submission['id']]);
         $live = $lock->fetch(PDO::FETCH_ASSOC);
-        if (!is_array($live) || !in_array($live['status'], ['approved','ready'], true) || $live['receipt_revoked_at_utc'] !== null || (string)$live['receipt_expires_at_utc'] <= dxf_now_utc()) throw new DomainException('Submission receipt is unavailable.');
+        if (!is_array($live) || !in_array($live['status'], ['approved','ready'], true) || $live['receipt_revoked_at_utc'] !== null
+            || dxf_receipt_effective_expiry($live, dxf_settings($pdo)) <= dxf_now_utc()) throw new DomainException('Submission receipt is unavailable.');
+        if (dxf_settings($pdo)['receipt_revisit_enabled'] === 0) {
+            $session = dxf_capability_cookie(dxf_cookie_name('receipt_session', (string)$submission['public_id']));
+            if ($session === null || $live['receipt_session_hash'] === null || !hash_equals((string)$live['receipt_session_hash'], hash('sha256', $session))
+                || (string)$live['receipt_session_expires_at_utc'] <= dxf_now_utc()) throw new DomainException('Submission receipt is unavailable.');
+        }
         dxf_event($pdo, $event, (int)$submission['template_id'], (int)$submission['template_version_id'], (int)$submission['id'], null, [], dxf_current_actor_id(), gmdate('Y-m-d-H'));
         $pdo->commit();
     } catch (Throwable $error) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $error; }

@@ -13,6 +13,9 @@ try {
     $previewMode = dxf_scalar($_POST['preview_mode'] ?? '');
     if (!in_array($previewMode, ['shadow','rendered_docx'], true)) throw new DomainException(dxf_t('Choose a valid document preview mode.'));
     $next = ['preview_mode'=>$previewMode];
+    $revisit = dxf_scalar($_POST['receipt_revisit_enabled'] ?? '');
+    if (!in_array($revisit, ['0','1'], true)) throw new DomainException(dxf_t('Choose a valid receipt access mode.'));
+    $next['receipt_revisit_enabled'] = (int)$revisit;
     foreach ($bounds as $name => [$minimum,$maximum]) {
         $next[$name] = dxf_bounded_int($_POST[$name] ?? 0, $minimum, $maximum, 0);
         if ($next[$name] === 0) throw new DomainException(dxf_t('Enter valid bounded settings.'));

@@ -58,6 +58,7 @@
         anchor.style.zIndex = '0';
         anchor.style.pointerEvents = 'none';
         image.style.position = 'relative';
+        image.style.maxWidth = 'none';
         if (crop && scale && image.style.height.endsWith('pt')) {
           image.style.transformOrigin = 'top left';
           image.style.top = ((parseFloat(image.style.top) || 0) - imageHeight * parseFloat(crop[1]) / 100 * parseFloat(scale[1])) + 'pt';
@@ -69,6 +70,12 @@
           article.style.zIndex = '1';
         }
       });
+    });
+    root.querySelectorAll('.docx-wrapper span').forEach(function (span) {
+      if (span.style.borderColor !== 'rgb(43, 108, 176)' || span.style.borderStyle !== 'solid') return;
+      span.style.borderRadius = '5px';
+      span.style.padding = '0 8px';
+      span.style.boxDecorationBreak = 'clone';
     });
   }
   function fitRenderedPages() {

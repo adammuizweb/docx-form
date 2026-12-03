@@ -23,6 +23,12 @@ function dxf_admin_icon(string $name, string $class = ''): string
     return function_exists('svg_ico') ? (string)svg_ico($name, $class) : '';
 }
 
+function dxf_admin_overflow_trigger(): string
+{
+    $label = dxf_h(dxf_t('More actions'));
+    return '<summary class="dxf-overflow-trigger" title="' . $label . '" aria-label="' . $label . '"><svg class="dxf-overflow-trigger-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></summary>';
+}
+
 function dxf_admin_url(string $route = '', array $query = []): string
 {
     $page = 'admin/tools/docx-form' . ($route === '' ? '' : '/' . trim($route, '/'));
@@ -41,6 +47,21 @@ function dxf_admin_require_post(): void
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { adiwira_render_404(); exit; }
     $token = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
     if (!csrf_check($token)) dxf_admin_redirect('error', dxf_t('The security token is invalid or expired.'));
+}
+
+/** Parse bounded, optimistic selection posted by the results table. */
+function dxf_admin_selected_versions(mixed $selected, int $maximum = 20): array
+{
+    if (!is_array($selected) || count($selected) < 1 || count($selected) > $maximum) throw new DomainException(dxf_t('Select between 1 and %d results.', $maximum));
+    $versions = [];
+    foreach ($selected as $id => $version) {
+        $validId = dxf_positive_id($id);
+        $validVersion = dxf_bounded_int($version, 1, PHP_INT_MAX, 0);
+        if ($validId < 1 || $validVersion < 1) throw new DomainException(dxf_t('The selected results are invalid.'));
+        $versions[$validId] = $validVersion;
+    }
+    ksort($versions, SORT_NUMERIC);
+    return $versions;
 }
 
 function dxf_admin_reauthorize(PDO $pdo, int $actorId, string $permission): void

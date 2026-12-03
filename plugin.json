@@ -1,6 +1,6 @@
 {
   "name": "docx-form",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "title": "DOCX Form",
   "description": "Publish structured document forms and safely generate reviewed or immediate DOCX output.",
   "icon": "icon.svg",
@@ -40,7 +40,11 @@
       {"route":"admin/tools/docx-form/submissions/update","file":"admin/submissions/update.php","title":"Save Document Form Result","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
       {"route":"admin/tools/docx-form/submissions/view","file":"admin/submissions/view.php","title":"Document Form Submission","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
       {"route":"admin/tools/docx-form/submissions/download","file":"admin/submissions/download.php","title":"Download submitted document","response":"download","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
+      {"route":"admin/tools/docx-form/submissions/preview","file":"admin/submissions/preview.php","title":"Preview submitted document","response":"download","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
       {"route":"admin/tools/docx-form/submissions/review","file":"admin/submissions/review.php","title":"Review Document Form Submission","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
+      {"route":"admin/tools/docx-form/submissions/bulk","file":"admin/submissions/bulk.php","title":"Bulk review Document Form Submissions","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
+      {"route":"admin/tools/docx-form/submissions/bulk-download","file":"admin/submissions/bulk-download.php","title":"Download selected PDF results","response":"download","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
+      {"route":"admin/tools/docx-form/submissions/bulk-print","file":"admin/submissions/bulk-print.php","title":"Print selected document results","response":"download","hidden":true,"roles":["admin","editor"],"permission":"plugin.docx-form.submissions.review"},
       {"route":"admin/tools/docx-form/audit","file":"admin/audit/index.php","title":"DOCX Form Audit","hidden":true,"roles":["admin"],"permission":"plugin.docx-form.audit.view"},
       {"route":"admin/tools/docx-form/settings","file":"admin/settings/index.php","title":"DOCX Form Settings","hidden":true,"roles":["admin"],"permission":"plugin.docx-form.settings.manage"},
       {"route":"admin/tools/docx-form/settings/save","file":"admin/settings/save.php","title":"Save DOCX Form Settings","hidden":true,"roles":["admin"],"permission":"plugin.docx-form.settings.manage"}
@@ -54,10 +58,12 @@
       {"from":"assets/css/frontend.css","to":"static/plugins/docx-form/frontend.css"},
       {"from":"assets/css/widget.css","to":"static/plugins/docx-form/widget.css"},
       {"from":"assets/css/admin.css","to":"static/plugins/docx-form/admin.css"},
+      {"from":"assets/css/bulk-print.css","to":"static/plugins/docx-form/bulk-print.css"},
       {"from":"assets/vendor/jszip.min.js","to":"static/plugins/docx-form/vendor/jszip.min.js"},
       {"from":"assets/vendor/docx-preview.min.js","to":"static/plugins/docx-form/vendor/docx-preview.min.js"},
       {"from":"assets/js/editor.js","to":"static/plugins/docx-form/editor.js"},
       {"from":"assets/js/admin.js","to":"static/plugins/docx-form/admin.js"},
+      {"from":"assets/js/bulk-print.js","to":"static/plugins/docx-form/bulk-print.js"},
       {"from":"assets/js/template-preview.js","to":"static/plugins/docx-form/template-preview.js"},
       {"from":"assets/js/preview.js","to":"static/plugins/docx-form/preview.js"},
       {"from":"assets/js/print.js","to":"static/plugins/docx-form/print.js"}

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.7.0 - 2026-12-03
+
+- Align dashboard typography and controls with Jyavani, move result actions
+  into accessible vertical overflow menus, and show bulk-action reasons only
+  when required for rejection or receipt revocation.
+- Add guarded bulk PDF ZIP download for available generated PDFs and a
+  multi-document print workspace; individual results expose view, download,
+  and print actions.
+
+- Fix the Columns icon and allow audited bulk receipt revocation for ready
+  results, while keeping rejection restricted to pending results.
+- Add global one-opening or expiring receipt access and a per-template lifetime
+  cap, enforced on receipt, download, PDF, and print endpoints.
+- Preserve entered line breaks in rendered previews and generated DOCX files,
+  filling existing ruled table rows when a template provides them and wrapping
+  longer paragraphs across those rows even without a manual Enter.
+- Mark printed radio-option lists with a blue border around the selected
+  option and strike through unselected options in previews and generated DOCX.
+- Give selected options a stronger, roomier outline with rounded preview corners;
+  render radio values consistently as black bold text without template red shading.
+- Add filterable, configurable result table with guarded bulk rejection.
+- Preview retained submissions and live result corrections in the dashboard.
+- Allow audited correction and regeneration of immediate-download results.
+- Render public form list and forms in the active Jyavani theme layout.
+
 ## 0.6.0 - 2026-12-03
 
 - Separate submitted results from DOCX template management in the dashboard.

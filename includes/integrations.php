@@ -93,7 +93,7 @@ function dxf_admin_assets(): void
     if ($page === 'admin/tools/docx-form/templates/edit') {
         echo '<script src="/static/plugins/docx-form/editor.js?v=' . $assetVersion('js/editor.js') . '" defer></script>' . PHP_EOL;
     }
-    if ($page === 'admin/tools/docx-form/templates/inspect') {
+    if (in_array($page, ['admin/tools/docx-form/templates/inspect', 'admin/tools/docx-form/submissions/view', 'admin/tools/docx-form/submissions/edit'], true)) {
         echo '<script src="/static/plugins/docx-form/vendor/jszip.min.js?v=3.10.1" defer></script>' . PHP_EOL;
         echo '<script src="/static/plugins/docx-form/vendor/docx-preview.min.js?v=0.4.1" defer></script>' . PHP_EOL;
         echo '<script src="/static/plugins/docx-form/template-preview.js?v=' . $assetVersion('js/template-preview.js') . '" defer></script>' . PHP_EOL;

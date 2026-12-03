@@ -5,3 +5,68 @@
 @media(max-width:760px){.dxf-workspace{grid-template-columns:1fr}.dxf-preview{position:static;max-height:none}.dxf-preview--columns-2 dl{grid-template-columns:1fr}.dxf-preview-document,.dxf-preview-rendered{min-height:0}.dxf-preview-rendered .docx-wrapper{padding:.5rem!important}.dxf-identity form{grid-template-columns:1fr}}
 .dxf-workspace{grid-template-columns:minmax(28rem,2fr) minmax(0,3fr)}.dxf-form fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;min-width:0;margin:0;padding:0;border:0}.dxf-form .dxf-field{margin:0}.dxf-field--textarea,.dxf-field--radio,.dxf-field--checkbox,.dxf-submit{grid-column:1/-1}.dxf-submit{justify-self:start}
 @media(max-width:960px){.dxf-workspace{grid-template-columns:1fr}.dxf-preview{position:static;max-height:none}}@media(max-width:760px){.dxf-form fieldset{grid-template-columns:1fr}}
+
+/* Public document workflow: restrained theme-compatible presentation. */
+.dxf-shell{--ink:#172b42;--muted:#596676;--line:#dce1e2;--paper:#fff;--accent:#9a6c24;color:var(--ink)}
+.dxf-shell a:focus-visible,.dxf-shell button:focus-visible,.dxf-shell input:focus-visible,.dxf-shell select:focus-visible,.dxf-shell textarea:focus-visible{outline:3px solid #d5a84b;outline-offset:3px}
+.dxf-shell .dxf-hero{position:relative;overflow:hidden;border:1px solid #d7e0e8;border-radius:.45rem;background:#f8fafb;padding:clamp(1.5rem,3.5vw,3rem);margin-bottom:1.6rem}
+.dxf-shell .dxf-hero::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:#d2a04d}
+.dxf-shell .dxf-hero span,.dxf-section-kicker{display:block;color:#946a2e;font:800 .7rem/1.4 system-ui,sans-serif;letter-spacing:.15em;text-transform:uppercase}
+.dxf-shell .dxf-hero h1{max-width:24ch;margin:.55rem 0 .7rem;color:#142b44;font:700 clamp(2.2rem,4.2vw,3.8rem)/1.08 Georgia,serif;letter-spacing:-.025em}
+.dxf-shell .dxf-hero p{margin:0;color:#5c6977;font-size:1rem;line-height:1.65}
+.dxf-shell--list{max-width:1200px}
+.dxf-list-heading{display:flex;align-items:end;justify-content:space-between;gap:1rem;margin:2.4rem 0 1rem;padding-bottom:.75rem;border-bottom:1px solid var(--line)}
+.dxf-list-heading p{margin:.25rem 0 0;color:var(--muted)}
+.dxf-list-heading>strong{display:grid;place-items:center;min-width:2.6rem;height:2.6rem;border:1px solid #d8dee3;border-radius:.35rem;color:#233f5a;font:700 1.05rem/1 system-ui,sans-serif}
+.dxf-shell .dxf-card-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.dxf-shell .dxf-card{display:flex;flex-direction:column;min-width:0;min-height:17rem;padding:1.45rem 1.5rem 1.25rem;border:1px solid #dce1e2;border-radius:.45rem;background:#fff;box-shadow:0 2px 9px rgba(17,39,59,.035);transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+.dxf-shell .dxf-card:hover,.dxf-shell .dxf-card:focus-within{border-color:#bca16f;box-shadow:0 12px 26px rgba(17,39,59,.1);transform:translateY(-2px)}
+.dxf-card-top{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.45rem}
+.dxf-card-index{color:#a27838;font:700 .77rem/1 system-ui,sans-serif;letter-spacing:.08em}
+.dxf-card-glyph{display:grid;place-items:center;width:2rem;height:2rem;border:1px solid #dce4e9;border-radius:.3rem;color:#1c3c59;font-size:1.15rem}
+.dxf-shell .dxf-card h2{margin:0 0 .65rem;color:#192e44;font:700 clamp(1.18rem,1.6vw,1.4rem)/1.28 Georgia,serif}
+.dxf-shell .dxf-card p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin:0 0 1.6rem;color:#64717c;font-size:.9rem;line-height:1.6}
+.dxf-shell .dxf-card a{display:inline-flex;align-items:center;gap:.25rem;align-self:flex-start;margin-top:auto;padding:.35rem 0;border-bottom:1px solid #bc934e;color:#1d3c56;font:700 .84rem/1.4 system-ui,sans-serif;text-decoration:none}
+.dxf-shell .dxf-card a:hover{color:#9a6c24;border-color:#9a6c24}
+.dxf-shell--form{max-width:1440px}
+.dxf-shell--form .dxf-hero{padding:clamp(1.5rem,3vw,2.6rem);margin-bottom:1rem}
+.dxf-shell--form .dxf-hero h1{max-width:30ch;font-size:clamp(2rem,3.2vw,3.15rem)}
+.dxf-shell .dxf-back{display:inline-flex;align-items:center;gap:.2rem;min-height:2.5rem;margin-bottom:1rem;padding:.5rem .8rem;border:1px solid #d4dee5;border-radius:.35rem;background:#fff;color:#254763;box-shadow:none;font:700 .8rem/1.3 system-ui,sans-serif}
+.dxf-shell .dxf-back:hover{border-color:#b8893d;background:#fffaf1;color:#75511a}
+.dxf-shell .dxf-notice{margin:1rem 0 1.3rem;padding:.85rem 1rem;border-color:#eadbbd;border-radius:.35rem;background:#fffaf0;color:#665335;font-size:.88rem}
+.dxf-shell .dxf-workspace{grid-template-columns:minmax(22rem,2fr) minmax(0,3fr);gap:1.25rem}
+.dxf-shell .dxf-form,.dxf-shell .dxf-preview{border:1px solid var(--line);border-radius:.45rem;box-shadow:0 3px 16px rgba(17,39,59,.04)}
+.dxf-shell .dxf-form{padding:clamp(1.2rem,2.5vw,2rem)}
+.dxf-form-intro{margin-bottom:1.5rem;padding-bottom:1rem;border-bottom:1px solid #e6e9ea}
+.dxf-form-intro p{margin:.35rem 0 0;color:var(--muted);font-size:.82rem}
+.dxf-shell .dxf-field label,.dxf-shell .dxf-label{color:#20364d;font:700 .85rem/1.4 system-ui,sans-serif}
+.dxf-shell .dxf-field input:not([type=radio]):not([type=checkbox]),.dxf-shell .dxf-field select,.dxf-shell .dxf-field textarea,.dxf-shell .dxf-identity input{border:1px solid #b9c6cc;border-radius:.35rem;padding:.7rem .8rem;font:400 .93rem/1.5 system-ui,sans-serif;transition:border-color .16s ease,box-shadow .16s ease}
+.dxf-shell .dxf-field input:hover,.dxf-shell .dxf-field select:hover,.dxf-shell .dxf-field textarea:hover{border-color:#849aaa}
+.dxf-shell .dxf-field input:focus,.dxf-shell .dxf-field select:focus,.dxf-shell .dxf-field textarea:focus{border-color:#b58a3b;box-shadow:0 0 0 3px rgba(195,151,70,.16)}
+.dxf-shell .dxf-submit,.dxf-shell .dxf-identity button{min-height:2.75rem;border-radius:.35rem;background:#142b44;box-shadow:0 4px 12px rgba(20,43,68,.12);font:700 .88rem/1.3 system-ui,sans-serif;transition:background .16s ease,transform .16s ease}
+.dxf-shell .dxf-submit:hover,.dxf-shell .dxf-identity button:hover{background:#274c6c;transform:translateY(-1px)}
+.dxf-shell .dxf-preview{top:1rem;background:#f5f7f7}
+.dxf-shell .dxf-preview>span{color:#946a2e}
+.dxf-shell .dxf-preview-note{font-size:.88rem;line-height:1.55}
+.dxf-shell .dxf-preview-rendered{border-radius:.3rem}
+.dxf-shell--receipt{max-width:1000px;padding-top:clamp(2rem,5vw,4rem);padding-bottom:clamp(3rem,7vw,6rem)}
+.dxf-shell .dxf-receipt{padding:0;border:1px solid #d7dee3;border-radius:.45rem;background:#fff;box-shadow:0 18px 45px rgba(17,39,59,.075);overflow:hidden}
+.dxf-receipt-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.4rem clamp(1.5rem,4vw,3rem);border-bottom:1px solid #e5e9eb;background:#f8fafb}
+.dxf-receipt-status{display:inline-flex;align-items:center;gap:.45rem;padding:.4rem .75rem;border:1px solid #bfd6cb;border-radius:99px;background:#eef8f2;color:#216347;font:700 .76rem/1.2 system-ui,sans-serif}
+.dxf-receipt-status>span{width:.45rem;height:.45rem;border-radius:50%;background:currentColor}
+.dxf-receipt--pending .dxf-receipt-status{border-color:#ebddb7;background:#fff9e9;color:#806022}
+.dxf-receipt--rejected .dxf-receipt-status{border-color:#e5cac7;background:#fff3f1;color:#9b4d42}
+.dxf-shell .dxf-receipt h1{max-width:23ch;margin:0;padding:clamp(2rem,5vw,3.5rem) clamp(1.5rem,4vw,3rem) 1rem;color:#142b44;font:700 clamp(2rem,4.6vw,3.5rem)/1.12 Georgia,serif;letter-spacing:-.025em}
+.dxf-receipt-message{padding:0 clamp(1.5rem,4vw,3rem) 2rem}
+.dxf-receipt-message p{max-width:62ch;margin:0;color:#546473;font-size:1.05rem;line-height:1.65}
+.dxf-receipt-reference{display:grid;gap:.35rem;margin:0 clamp(1.5rem,4vw,3rem) clamp(1.6rem,4vw,2.4rem);padding:1rem 0;border-top:1px solid #e8ebed}
+.dxf-receipt-reference>span{color:#78828b;font:700 .68rem/1.3 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.dxf-receipt-reference code{color:#27445c;font-size:.85rem;overflow-wrap:anywhere}
+.dxf-receipt-downloads{padding:clamp(1.25rem,3vw,2rem) clamp(1.5rem,4vw,3rem);border-top:1px solid #e0e6ea;background:#f5f8fa}
+.dxf-receipt-downloads nav{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:.9rem}
+.dxf-shell .dxf-download{display:inline-flex;align-items:center;justify-content:space-between;gap:1.5rem;min-height:2.85rem;padding:.75rem 1rem;border:1px solid #b9c9d3;border-radius:.35rem;background:#fff;color:#1d3c56;font:700 .85rem/1.2 system-ui,sans-serif;text-decoration:none;transition:background .16s ease,border-color .16s ease,transform .16s ease}
+.dxf-shell .dxf-download--primary{border-color:#142b44;background:#142b44;color:#fff}
+.dxf-shell .dxf-download:hover{border-color:#b38b48;background:#fff9ec;color:#71501e;transform:translateY(-1px)}
+.dxf-shell .dxf-download--primary:hover{background:#274c6c;color:#fff}
+@media(max-width:1050px){.dxf-shell .dxf-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dxf-shell .dxf-workspace{grid-template-columns:1fr}.dxf-shell .dxf-preview{position:static;max-height:none}}
+@media(max-width:650px){.dxf-shell .dxf-card-grid{grid-template-columns:1fr}.dxf-shell .dxf-card{min-height:0}.dxf-receipt-head{align-items:start;flex-direction:column}.dxf-shell .dxf-form fieldset{grid-template-columns:1fr}.dxf-shell .dxf-receipt h1{font-size:2rem}}

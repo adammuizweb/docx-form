@@ -13,6 +13,9 @@ try {
     $status = dxf_scalar($_POST['status'] ?? '');
     $identityMode = dxf_scalar($_POST['identity_mode'] ?? '');
     $workflowMode = dxf_scalar($_POST['workflow_mode'] ?? 'operator_review');
+    $receiptHoursRaw = dxf_scalar($_POST['receipt_expiry_hours'] ?? '');
+    $receiptHours = $receiptHoursRaw === '' ? null : dxf_bounded_int($receiptHoursRaw, 1, 8760, 0);
+    if ($receiptHoursRaw !== '' && $receiptHours === 0) throw new DomainException(dxf_t('Enter a valid receipt lifetime.'));
     if ($title === '' || $slug === null || !in_array($status, ['draft','published','archived'], true) || !in_array($identityMode, ['email_otp','self_declared'], true) || !in_array($workflowMode, ['operator_review','immediate_download'], true)) throw new DomainException(dxf_t('Enter valid template details.'));
     $descriptor = dxf_descriptor_decode(dxf_scalar($_POST['descriptor_json'] ?? ''));
     $bindings = [];
@@ -59,12 +62,12 @@ try {
         $revisionQuery->execute([$id]);
         $revisions = array_map('intval', $revisionQuery->fetchAll(PDO::FETCH_COLUMN) ?: []);
         $revision = ($revisions === [] ? 0 : max($revisions)) + 1;
-        $pdo->prepare('UPDATE dxf_templates SET title=?,slug=?,description=?,status=?,identity_mode=?,version=version+1,updated_by=?,updated_at_utc=? WHERE id=? AND version=?')->execute([$title,$slug,$description ?: null,$status,$identityMode,$actorId,$now,$id,$version]);
+        $pdo->prepare('UPDATE dxf_templates SET title=?,slug=?,description=?,status=?,identity_mode=?,receipt_expiry_hours=?,version=version+1,updated_by=?,updated_at_utc=? WHERE id=? AND version=?')->execute([$title,$slug,$description ?: null,$status,$identityMode,$receiptHours,$actorId,$now,$id,$version]);
     } else {
         $duplicate = $pdo->prepare('SELECT id FROM dxf_templates WHERE slug=? LIMIT 1 FOR UPDATE');
         $duplicate->execute([$slug]);
         if ($duplicate->fetchColumn()) throw new DomainException(dxf_t('The template slug is already in use.'));
-        $pdo->prepare('INSERT INTO dxf_templates (title,slug,description,status,identity_mode,created_by,updated_by,created_at_utc,updated_at_utc) VALUES (?,?,?,?,?,?,?,?,?)')->execute([$title,$slug,$description ?: null,$status,$identityMode,$actorId,$actorId,$now,$now]);
+        $pdo->prepare('INSERT INTO dxf_templates (title,slug,description,status,identity_mode,receipt_expiry_hours,created_by,updated_by,created_at_utc,updated_at_utc) VALUES (?,?,?,?,?,?,?,?,?,?)')->execute([$title,$slug,$description ?: null,$status,$identityMode,$receiptHours,$actorId,$actorId,$now,$now]);
         $id = (int)$pdo->lastInsertId();
         $revision = 1;
     }
@@ -88,7 +91,7 @@ try {
     $insert->execute([$id,$revision,$title,$description ?: null,$workflowMode,$descriptorJson,hash('sha256',$descriptorJson),$docx['name'],$docx['sha256'],$docx['size'],$pdf['name'] ?? null,$pdf['sha256'] ?? null,$pdf['size'] ?? null,$pdf !== null && $inlineValidated ? 1 : 0,$toggles['allow_source_view'],$toggles['allow_source_download'],$toggles['allow_docx_download'],$toggles['allow_print'],$toggles['allow_pdf'],$actorId,$now]);
     $versionId = (int)$pdo->lastInsertId();
     $pdo->prepare('UPDATE dxf_templates SET current_version_id=? WHERE id=?')->execute([$versionId,$id]);
-    dxf_core_audit($pdo,$actorId,$before === null ? 'template.created' : 'template.revised','docx-form-template',$id,$title,['before'=>$before,'after'=>['status'=>$status,'version'=>$version+1,'revision'=>$revision,'workflow_mode'=>$workflowMode]],['descriptor_sha256'=>hash('sha256',$descriptorJson),'docx_sha256'=>$docx['sha256'],'source_pdf_sha256'=>$pdf['sha256'] ?? null]);
+    dxf_core_audit($pdo,$actorId,$before === null ? 'template.created' : 'template.revised','docx-form-template',$id,$title,['before'=>$before,'after'=>['status'=>$status,'version'=>$version+1,'revision'=>$revision,'workflow_mode'=>$workflowMode,'receipt_expiry_hours'=>$receiptHours]],['descriptor_sha256'=>hash('sha256',$descriptorJson),'docx_sha256'=>$docx['sha256'],'source_pdf_sha256'=>$pdf['sha256'] ?? null]);
     $pdo->commit();
     dxf_admin_redirect('success', dxf_t('Template revision saved.'), 'templates/edit', ['id'=>$id]);
 } catch (Throwable $error) {
